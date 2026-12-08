@@ -517,6 +517,35 @@ void waveGpuTests(const std::string& shaderDir) {
         std::printf("  écran plein (GPU float) : |u| max derrière %.1e, devant %.3f\n", static_cast<double>(behind), static_cast<double>(before));
         check(behind == 0.0f && before > 1e-3f, "écran plein : du champ est passé de l'autre côté");
     }
+    // d3. O5 : sources MOBILES (répartition sous-maille sur 4 noeuds, ou 2 colonnes pour une ligne) : une source ponctuelle supersonique (cône de Mach) et une
+    // ligne qui avance, même grille
+    {
+        waves::Wave2DParams p;
+        p.cellsX = 320;
+        p.cellsY = 160;
+        p.dx = 0.05;
+        p.cfl = 0.6;
+        p.left = p.right = p.bottom = p.top = waves::Edge::Absorbing;
+        p.spongeCells = 25;
+        waves::Wave2D cpu(p);
+        waves::PointSource s;
+        s.x = 3.0;
+        s.y = 5.0;
+        s.vx = 1.3;   // plus vite que les ondes : cône de Mach
+        s.vy = 0.1;
+        s.omega = 4.0 * pi;
+        cpu.addSource(s);
+        waves::LineSource l;
+        l.x = 2.0;
+        l.y0 = 1.0;
+        l.y1 = 3.0;
+        l.vx = 0.37;
+        l.omega = 2.0 * pi;
+        cpu.addLineSource(l);
+        const WaveDiff d = waveCompare(cpu, gpu, 700);
+        std::printf("  sources mobiles (ponctuelle à 1,3 c, ligne à 0,37 c), 321 x 161, 700 pas : écart max %.2e, L2 %.2e (|u|max = %.3f)\n", d.maxRel, d.l2Rel, d.cpuMax);
+        check(d.l2Rel <= kMaxL2, "sources mobiles : écart L2 GPU / CPU trop grand");
+    }
     // e. longue durée : l'écart float / double croît-il ? (4 murs, aucune dissipation ; le GPU relit l'état tous les 1000 pas)
     {
         waves::Wave2DParams p;

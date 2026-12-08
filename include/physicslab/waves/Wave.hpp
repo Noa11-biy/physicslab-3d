@@ -109,6 +109,7 @@ struct PointSource {
     double amplitude = 1.0;      // A
     double omega = 6.283185307179586;  // pulsation [rad/s]
     double rampPeriods = 2.0;
+    double vx = 0.0, vy = 0.0;   // O5 : vitesse de la source [m/s] (position x + vx t) ; non nulle, la source est répartie sur les 4 noeuds voisins (bilinéaire)
 };
 
 // O4 : source en LIGNE verticale x = const, y de y0 à y1 : u_tt = ... + A sin(w t) ramp(t) delta(x - xs) (A par unité de longueur de ligne), donc une onde PLANE
@@ -119,6 +120,7 @@ struct LineSource {
     double amplitude = 1.0;
     double omega = 6.283185307179586;
     double rampPeriods = 3.0;
+    double vx = 0.0;             // O5 : vitesse de la ligne [m/s] (abscisse x + vx t) ; non nulle, répartie sur les deux colonnes voisines (poids linéaires)
 };
 
 class Wave2D {
@@ -182,8 +184,14 @@ private:
     std::vector<LineSource> lines_;
 };
 
-// Noeuds d'une source en ligne : colonne i, lignes j0..j1 (hors bords fixes). false si la source ne touche aucun noeud libre. Partagé avec le GPU.
-bool lineSourceNodes(const LineSource& s, const Wave2DParams& p, int& i, int& j0, int& j1);
+// Noeuds et poids d'une source ponctuelle à l'instant t : immobile, le noeud le plus proche (poids 1) ; mobile, les 4 noeuds de la case qui la contient
+// avec les poids bilinéaires (somme 1 : une source « sous-maille » qui glisse continûment, sans sauts d'une case à l'autre). Les noeuds d'un bord fixe sont
+// ignorés. Renvoie le nombre de noeuds (0 à 4). Partagé avec le GPU.
+int pointSourceStencil(const PointSource& s, const Wave2DParams& p, double t, int* nodeI, int* nodeJ, double* weight);
+
+// Noeuds d'une source en ligne à l'instant t : lignes j0..j1 (hors bords fixes) et une colonne (immobile, poids 1) ou deux (mobile, poids linéaires) hors bords
+// fixes. Renvoie le nombre de colonnes (0 si la source ne touche aucun noeud libre). Partagé avec le GPU.
+int lineSourceColumns(const LineSource& s, const Wave2DParams& p, double t, int* column, double* weight, int& j0, int& j1);
 
 // Rampe en sin² de 0 à 1 sur `periods` périodes (1 si periods <= 0) : l'enveloppe des sources douces (point et ligne), partagée avec le calcul GPU.
 double sourceRamp(double t, double omega, double periods);

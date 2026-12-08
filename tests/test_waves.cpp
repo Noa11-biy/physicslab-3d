@@ -11,6 +11,7 @@
 #include "physicslab/core/Constants.hpp"
 #include "physicslab/core/Solver.hpp"
 #include "physicslab/waves/Dispersion.hpp"
+#include "physicslab/waves/Acoustics.hpp"
 #include "physicslab/waves/Diffraction.hpp"
 #include "physicslab/waves/Fft.hpp"
 #include "physicslab/waves/String.hpp"
@@ -1511,6 +1512,202 @@ void testYoungFringes() {
     }
 }
 
+// ------------------------------------------------------------ O5 : acoustique -----
+
+namespace ac = pl::waves::acoustics;
+
+// Solveur axisymétrique : énergie discrète conservée exactement (bords rigides, un bloc plein, une paroi mince), sans éponge.
+void testAxiEnergy() {
+    ac::AxiParams p;
+    p.cellsZ = 80;
+    p.cellsR = 40;
+    p.h = 0.01;
+    p.speed = 1.0;
+    p.cfl = 0.7;
+    p.spongeZMax = p.spongeRMax = false;
+    const std::size_t count = 80 * 40;
+    p.solid.assign(count, 0);
+    p.closedR.assign(count, 0);
+    for (int j = 25; j < 32; ++j)
+        for (int i = 50; i < 56; ++i) p.solid[static_cast<std::size_t>(j) * 80 + i] = 1;
+    for (int i = 10; i < 45; ++i) p.closedR[static_cast<std::size_t>(9) * 80 + i] = 1;  // paroi mince en r = 0,1
+    ac::AxisymmetricWave w(p);
+    w.setInitial([](double z, double r) { return std::exp(-((z - 0.3) * (z - 0.3) + (r - 0.05) * (r - 0.05)) / (2 * 0.04 * 0.04)); });
+    const double e0 = w.energy();
+    double drift = 0.0;
+    for (int n = 0; n < 2000; ++n) {
+        w.step();
+        drift = std::max(drift, std::abs(w.energy() / e0 - 1.0));
+    }
+    std::printf("  axisymetrique, bords rigides + bloc plein + paroi mince, C = 0.7 : derive d'energie max %.1e sur 2000 pas\n", drift);
+    CHECK(drift <= 1e-12);
+}
+
+// Mode radial d'un cylindre rigide : p = J0(x1 r / a) cos(w t), x1 = 3,8317 (premier zéro de J1 = J0'). Le nombre d'onde de la grille, corrigé du pas de temps
+// (k = 2 sin(w dt / 2) / (c dt)), tend vers x1 / a à l'ordre 2 en h : c'est le test de l'opérateur (1/r) d/dr (r d/dr) en volumes finis.
+void testAxiRadialMode() {
+    const double x1 = 3.831705970207512, a = 1.0;
+    std::printf("  mode radial d'un cylindre rigide (J0(x1 r / a)) : k a mesure contre x1 = %.6f\n", x1);
+    double previous = 0.0;
+    for (int cells : {8, 16, 32}) {
+        ac::AxiParams p;
+        p.cellsZ = 4;
+        p.cellsR = cells;
+        p.h = a / cells;
+        p.speed = 1.0;
+        p.cfl = 0.5;
+        p.spongeZMax = p.spongeRMax = false;
+        ac::AxisymmetricWave w(p);
+        w.setInitial([&](double, double r) { return std::cyl_bessel_j(0.0, x1 * r / a); });
+        const double period = 2.0 * pi * a / x1;
+        const long long n = static_cast<long long>(std::lround(40.0 * period / w.dt()));
+        std::vector<double> rec(static_cast<std::size_t>(n));
+        for (long long k = 0; k < n; ++k) {
+            w.step();
+            rec[static_cast<std::size_t>(k)] = w.u()[w.index(1, 0)];
+        }
+        const double f = peakFrequency(rec, 1.0 / w.dt(), x1 / (2.0 * pi * a), 0.05);
+        const double k = 2.0 * std::sin(pi * f * w.dt()) / (p.speed * w.dt());
+        const double err = k * a - x1;
+        std::printf("    %2d cellules par rayon : k a = %.6f, ecart %+.2e, rapport a la finesse precedente %.2f\n", cells, k * a, err, previous != 0.0 ? previous / err : 0.0);
+        if (cells == 32) CHECK(std::abs(err) <= 3e-3);
+        if (previous != 0.0) CHECK(std::abs(previous / err) > 3.5);  // ordre 2
+        previous = err;
+    }
+}
+
+// Correction d'extrémité d'un tuyau bouché sans bride à paroi mince, mesurée sur les harmoniques n = 3 à 8 (ka de 0,74 à 2,25), comparée à Levine-Schwinger
+// exact (approximation d'Aarts 2026, arXiv:2612.01816, à 0,002 a près). L'erreur de la grille est d'ordre 1 (arête vive de la paroi) : on extrapole 2 delta(h/2) - delta(h).
+// Le fondamental (ka = 0,15, lambda = 1,3 m) n'est pas comparé : l'éponge est à 0,3 m de la bouche, en champ proche (voir PASSATION).
+void testPipeEndCorrection() {
+    std::vector<std::vector<double>> deltas;
+    std::vector<double> kas;
+    for (int cells : {6, 12}) {
+        ac::PipeSpec s;
+        s.cellsPerRadius = cells;
+        s.flanged = false;
+        s.closed = true;
+        const ac::Pipe p = ac::makePipe(s);
+        ac::AxisymmetricWave w(p.params);
+        const double L = p.cells * p.h, a = p.radiusCells * p.h, zc = (p.firstCell + 0.25 * p.cells) * p.h;
+        w.setInitial([&](double z, double r) { return (z > p.firstCell * p.h && z < p.mouthZ && r < a) ? std::exp(-0.5 * (z - zc) * (z - zc) / (a * a)) : 0.0; });
+        const long long n = static_cast<long long>(std::lround(0.06 / w.dt()));
+        std::vector<double> rec(static_cast<std::size_t>(n));
+        for (long long k = 0; k < n; ++k) {
+            w.step();
+            rec[static_cast<std::size_t>(k)] = w.u()[w.index(p.probeI, p.probeJ)];
+        }
+        std::vector<double> d;
+        kas.clear();
+        for (int m = 1; m <= 8; ++m) {
+            const double guess = ac::pipeFrequency(m, L, ac::kEndCorrectionUnflanged0 * a, s.speed, true);
+            const double f = peakFrequency(rec, 1.0 / w.dt(), guess, 0.08);
+            d.push_back((ac::effectiveLength(m, f, w.dt(), p.h, s.cfl, true) - L) / a);
+            kas.push_back(2.0 * pi * f / s.speed * a);
+        }
+        deltas.push_back(d);
+    }
+    std::printf("  tuyau bouche sans bride (L = 0.3 m, a = 3 cm, paroi mince) : correction d'extremite delta / a\n    n   ka     6 cel.   12 cel.  extrapole  exact (LS)  ecart\n");
+    double worst = 0.0;
+    for (int m = 0; m < 8; ++m) {
+        const double ext = 2.0 * deltas[1][m] - deltas[0][m], exact = ac::endCorrectionUnflanged(kas[m]);
+        std::printf("    %d  %.3f  %.4f   %.4f   %.4f     %.4f      %+.4f\n", m + 1, kas[m], deltas[0][m], deltas[1][m], ext, exact, ext - exact);
+        if (m >= 2) {
+            worst = std::max(worst, std::abs(ext - exact));
+            CHECK(deltas[0][m] > deltas[1][m] && deltas[1][m] > exact);  // convergence par au-dessus
+        }
+    }
+    std::printf("    ecart max (n = 3 a 8) apres extrapolation : %.4f a ; static : 0.612701 (Aarts 2026), 0.6133 publie par Levine et Schwinger\n", worst);
+    CHECK(worst <= 0.02);
+    CHECK_NEAR(ac::endCorrectionUnflanged(0.0), 0.612701, 1e-6);
+}
+
+// Effet Doppler : formules (continu et grille) puis une source mobile sous-maille dans Wave2D, fréquences lues devant et derrière.
+void testDoppler() {
+    CHECK_NEAR(ac::dopplerFrequency(1.0, 0.4, 1.0, true), 1.0 / 0.6, 1e-15);
+    CHECK_NEAR(ac::dopplerFrequency(1.0, 0.4, 1.0, false), 1.0 / 1.4, 1e-15);
+    CHECK_NEAR(ac::dopplerFrequencyGrid(1.0, 0.0, 0.03, 0.05, 0.6, true), 1.0, 1e-9);
+    // grille très fine : la formule de la grille rejoint le continu
+    CHECK_NEAR(ac::dopplerFrequencyGrid(1.0, 0.4, 3e-5, 5e-5, 0.6, true), 1.0 / 0.6, 1e-6);
+    CHECK_NEAR(ac::dopplerFrequencyGrid(1.0, 0.4, 3e-5, 5e-5, 0.6, false), 1.0 / 1.4, 1e-6);
+
+    // 1. Ondes PLANES : une source en ligne qui avance, dans un couloir à bords libres (physique 1D exacte, sans le sillage d'une source ponctuelle en 2D).
+    {
+        Wave2DParams q;
+        q.cellsX = 3200;  // 160 m : les fenêtres de mesure doivent commencer longtemps après le front (sa traîne dispersive met des dizaines de secondes à passer)
+        q.cellsY = 8;
+        q.dx = 0.05;
+        q.cfl = 0.6;
+        q.left = q.right = Edge::Absorbing;
+        q.bottom = q.top = Edge::Free;
+        q.spongeCells = 80;  // 4 m
+        std::printf("  ligne source mobile (ondes planes, f0 = 1 Hz, c = 1 m/s, lambda = 20 cases)\n    v/c   cote      mesure     continu    grille     ecart a la grille\n");
+        double worst = 0.0;
+        for (double v : {0.2, 0.4, 0.6}) {
+            Wave2D w(q);
+            LineSource s;
+            s.x = 50.0;
+            s.y0 = 0.0;
+            s.y1 = 0.4;
+            s.vx = v;
+            s.omega = 2.0 * pi;
+            w.addLineSource(s);
+            std::vector<double> ahead, behind;
+            // micros en x = 150 (devant, front vers t = 100) et x = 10 (derrière, front vers t = 40) ; la source reste en deçà de 150 (140 m à v = 0,6, t = 150)
+            const double tA = 110.0, tB = 70.0;
+            while (w.time() < 150.0) {
+                w.step();
+                if (w.time() >= tA) ahead.push_back(w.u()[w.index(3000, 4)]);
+                if (w.time() >= tB) behind.push_back(w.u()[w.index(200, 4)]);
+            }
+            for (int side = 0; side < 2; ++side) {
+                const bool front = side == 0;
+                const double fc = ac::dopplerFrequency(1.0, v, 1.0, front), fg = ac::dopplerFrequencyGrid(1.0, v, w.dt(), q.dx, q.cfl, front);
+                const double f = peakFrequency(front ? ahead : behind, 1.0 / w.dt(), fc, 0.1);
+                std::printf("    %.1f   %-8s  %.5f    %.5f    %.5f    %+.1e\n", v, front ? "devant" : "derriere", f, fc, fg, f / fg - 1.0);
+                worst = std::max(worst, std::abs(f / fg - 1.0));
+                CHECK(std::abs(f / fg - 1.0) <= (front ? 2e-3 : 1e-5));  // devant : 40 s de fenêtre seulement, traîne du front encore présente (v = 0 : 1,7e-3)
+                CHECK(v < 0.3 || std::abs(f / fc - 1.0) > 10.0 * std::abs(f / fg - 1.0));  // la grille explique l'écart au continu
+            }
+        }
+        std::printf("    ecart max a la formule de la grille : %.1e\n", worst);
+    }
+
+    // 2. Source ponctuelle en 2D : même formule devant ; derrière, le sillage 2D et l'éponge (ondes longues) brouillent la lecture au pourcent.
+    Wave2DParams p;
+    p.cellsX = 800;
+    p.cellsY = 200;
+    p.dx = 0.05;
+    p.cfl = 0.6;
+    p.left = p.right = p.bottom = p.top = Edge::Absorbing;
+    p.spongeCells = 40;  // 2 m : avec 1 m l'éponge renvoie assez d'onde longue derrière la source pour fausser la fréquence de 2 %
+    std::printf("  source mobile (f0 = 1 Hz, c = 1 m/s, lambda = 20 cases) : frequences lues devant et derriere\n    v/c   cote      mesure     continu    grille     ecart a la grille\n");
+    for (double v : {0.4}) {  // un seul cas : 10 s de calcul
+        Wave2D w(p);
+        PointSource s;
+        s.x = 16.0;
+        s.y = 5.0;
+        s.vx = v;
+        s.omega = 2.0 * pi;
+        w.addSource(s);
+        std::vector<double> ahead, behind;
+        // le front émis à tau atteint x = 36 à 20 + (1 - v) tau, x = 4 à 12 + (1 + v) tau (montée de 2 périodes : tau >= 3) ; la source reste en deçà de 36 jusqu'à t = 32
+        const double tA = 20.0 + (1.0 - v) * 3.0 + 1.0, tB = 12.0 + (1.0 + v) * 3.0 + 1.0;
+        while (w.time() < 32.0) {
+            w.step();
+            if (w.time() >= tA) ahead.push_back(w.u()[w.index(720, 100)]);
+            if (w.time() >= tB) behind.push_back(w.u()[w.index(80, 100)]);
+        }
+        for (int side = 0; side < 2; ++side) {
+            const bool front = side == 0;
+            const double fc = ac::dopplerFrequency(1.0, v, 1.0, front), fg = ac::dopplerFrequencyGrid(1.0, v, w.dt(), p.dx, p.cfl, front);
+            const double f = peakFrequency(front ? ahead : behind, 1.0 / w.dt(), fc, 0.1);
+            std::printf("    %.1f   %-8s  %.5f    %.5f    %.5f    %+.1e\n", v, front ? "devant" : "derriere", f, fc, fg, f / fg - 1.0);
+            CHECK(std::abs(f / fg - 1.0) <= (front ? 5e-4 : 5e-3));  // derrière : sillage 2D de la source qui s'éloigne
+        }
+    }
+}
+
 }  // namespace
 
 int main() {
@@ -1558,6 +1755,11 @@ int main() {
     testFraunhoferFormula();
     testLineSourcePlane();
     testYoungFringes();
+    std::printf("Acoustique : tuyau et Doppler (O5)\n");
+    testAxiEnergy();
+    testAxiRadialMode();
+    testPipeEndCorrection();
+    testDoppler();
 
     if (g_failures == 0) {
         std::printf("test_waves : OK\n");

@@ -191,14 +191,65 @@ double sourceRamp(double t, double omega, double periods) {
     return s * s;
 }
 
-bool lineSourceNodes(const LineSource& s, const Wave2DParams& p, int& i, int& j0, int& j1) {
-    i = std::clamp(static_cast<int>(std::lround(s.x / p.dx)), 0, p.cellsX);
+int pointSourceStencil(const PointSource& s, const Wave2DParams& p, double t, int* nodeI, int* nodeJ, double* weight) {
+    const int nx = p.cellsX, ny = p.cellsY;
+    auto fixedNode = [&](int i, int j) {
+        return (i == 0 && p.left != Edge::Free) || (i == nx && p.right != Edge::Free) || (j == 0 && p.bottom != Edge::Free) || (j == ny && p.top != Edge::Free);
+    };
+    int count = 0;
+    if (s.vx == 0.0 && s.vy == 0.0) {
+        const int i = std::clamp(static_cast<int>(std::lround(s.x / p.dx)), 0, nx), j = std::clamp(static_cast<int>(std::lround(s.y / p.dx)), 0, ny);
+        if (!fixedNode(i, j)) {
+            nodeI[0] = i;
+            nodeJ[0] = j;
+            weight[0] = 1.0;
+            count = 1;
+        }
+        return count;
+    }
+    const double fx = std::clamp((s.x + s.vx * t) / p.dx, 0.0, static_cast<double>(nx)), fy = std::clamp((s.y + s.vy * t) / p.dx, 0.0, static_cast<double>(ny));
+    const int i0 = std::min(static_cast<int>(fx), nx - 1), j0 = std::min(static_cast<int>(fy), ny - 1);
+    const double tx = fx - i0, ty = fy - j0;
+    const double w[4] = {(1 - tx) * (1 - ty), tx * (1 - ty), (1 - tx) * ty, tx * ty};
+    for (int m = 0; m < 4; ++m) {
+        const int i = i0 + (m & 1), j = j0 + (m >> 1);
+        if (w[m] == 0.0 || fixedNode(i, j)) continue;
+        nodeI[count] = i;
+        nodeJ[count] = j;
+        weight[count] = w[m];
+        ++count;
+    }
+    return count;
+}
+
+int lineSourceColumns(const LineSource& s, const Wave2DParams& p, double t, int* column, double* weight, int& j0, int& j1) {
     j0 = std::clamp(static_cast<int>(std::lround(std::min(s.y0, s.y1) / p.dx)), 0, p.cellsY);
     j1 = std::clamp(static_cast<int>(std::lround(std::max(s.y0, s.y1) / p.dx)), 0, p.cellsY);
-    if ((i == 0 && p.left != Edge::Free) || (i == p.cellsX && p.right != Edge::Free)) return false;
     j0 = std::max(j0, p.bottom != Edge::Free ? 1 : 0);
     j1 = std::min(j1, p.top != Edge::Free ? p.cellsY - 1 : p.cellsY);
-    return j0 <= j1;
+    if (j0 > j1) return 0;
+    auto fixedColumn = [&](int i) { return (i == 0 && p.left != Edge::Free) || (i == p.cellsX && p.right != Edge::Free); };
+    int count = 0;
+    if (s.vx == 0.0) {
+        const int i = std::clamp(static_cast<int>(std::lround(s.x / p.dx)), 0, p.cellsX);
+        if (!fixedColumn(i)) {
+            column[0] = i;
+            weight[0] = 1.0;
+            count = 1;
+        }
+        return count;
+    }
+    const double fx = std::clamp((s.x + s.vx * t) / p.dx, 0.0, static_cast<double>(p.cellsX));
+    const int i0 = std::min(static_cast<int>(fx), p.cellsX - 1);
+    const double tx = fx - i0;
+    const double w[2] = {1.0 - tx, tx};
+    for (int m = 0; m < 2; ++m) {
+        if (w[m] == 0.0 || fixedColumn(i0 + m)) continue;
+        column[count] = i0 + m;
+        weight[count] = w[m];
+        ++count;
+    }
+    return count;
 }
 
 std::vector<double> Wave2D::makeSpeedField(const Wave2DParams& g, const std::function<double(double, double)>& c) {
@@ -289,18 +340,20 @@ void Wave2D::step() {
     // sources : force A sin(w t) ramp(t) au noeud le plus proche (jamais sur un bord fixe)
     const double t = steps_ * dt_;
     for (const PointSource& src : sources_) {
-        const int i = std::clamp(static_cast<int>(std::lround(src.x / p_.dx)), 0, nx), j = std::clamp(static_cast<int>(std::lround(src.y / p_.dx)), 0, ny);
-        const bool fixedNode = (i == 0 && p_.left != Edge::Free) || (i == nx && p_.right != Edge::Free) || (j == 0 && p_.bottom != Edge::Free) ||
-                               (j == ny && p_.top != Edge::Free);
-        if (fixedNode) continue;
-        next_[index(i, j)] += ratio_ * src.amplitude * sourceRamp(t, src.omega, src.rampPeriods) * std::sin(src.omega * t);
+        int si[4], sj[4];
+        double sw[4];
+        const int count = pointSourceStencil(src, p_, t, si, sj, sw);
+        const double value = ratio_ * src.amplitude * sourceRamp(t, src.omega, src.rampPeriods) * std::sin(src.omega * t);
+        for (int m = 0; m < count; ++m) next_[index(si[m], sj[m])] += value * sw[m];
     }
     // sources en ligne : chaque noeud reçoit (dt² / dx) A ramp sin
     for (const LineSource& src : lines_) {
-        int i, j0, j1;
-        if (!lineSourceNodes(src, p_, i, j0, j1)) continue;
+        int cols[2], j0, j1;
+        double cw[2];
+        const int n = lineSourceColumns(src, p_, t, cols, cw, j0, j1);
         const double value = ratio_ * p_.dx * src.amplitude * sourceRamp(t, src.omega, src.rampPeriods) * std::sin(src.omega * t);
-        for (int j = j0; j <= j1; ++j) next_[index(i, j)] += value;
+        for (int m = 0; m < n; ++m)
+            for (int j = j0; j <= j1; ++j) next_[index(cols[m], j)] += value * cw[m];
     }
     prev_.swap(next_);
     prev_.swap(cur_);

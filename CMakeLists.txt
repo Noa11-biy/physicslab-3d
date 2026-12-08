@@ -47,9 +47,16 @@ add_library(physicslab_core STATIC
     src/waves/Wave.cpp
     src/waves/String.cpp
     src/waves/Dispersion.cpp
-    src/waves/Diffraction.cpp)
+    src/waves/Diffraction.cpp
+    src/waves/Acoustics.cpp)
 target_include_directories(physicslab_core PUBLIC include)
 physicslab_warnings(physicslab_core)
+# Les boucles de grille des ondes (O0 à O5) sont 10 fois trop lentes sans optimisation : même en Debug, ces fichiers sont compilés en -O2
+# (les assert restent actifs, NDEBUG n'est pas défini). Sans cela test_waves dépassait la minute.
+if(NOT MSVC)
+    set_source_files_properties(src/waves/Wave.cpp src/waves/Acoustics.cpp src/waves/Diffraction.cpp src/waves/Fft.cpp
+        PROPERTIES COMPILE_OPTIONS "$<$<CONFIG:Debug>:-O2>")
+endif()
 
 # --- Rendu OpenGL (découplé de la physique) ---
 add_library(physicslab_render STATIC

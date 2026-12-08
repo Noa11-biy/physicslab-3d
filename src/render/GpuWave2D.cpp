@@ -11,8 +11,8 @@
 namespace pl {
 namespace {
 
-constexpr int kMaxSources = 4;  // taille des tableaux uniformes du shader
-constexpr int kMaxLines = 2;
+constexpr int kMaxSources = 16;  // taille des tableaux uniformes du shader (entrées noeud / valeur ; une source mobile en prend 4)
+constexpr int kMaxLines = 4;  // entrées colonne / valeur ; une ligne mobile en prend 2
 
 std::vector<float> toFloat(const std::vector<double>& v) { return std::vector<float>(v.begin(), v.end()); }
 
@@ -81,24 +81,22 @@ void GpuWave2D::upload(const waves::Wave2D& wave) {
     slot_ = 1;
 }
 
-// Valeur injectée à chaque source à l'instant courant : ratio * A * rampe(t) * sin(w t), calculée en double comme Wave2D::step ; noeud le plus proche,
-// jamais sur un bord fixe.
+// Valeur injectée à chaque source à l'instant courant : ratio * A * rampe(t) * sin(w t), calculée en double comme Wave2D::step ; noeuds et poids de pointSourceStencil
+// (immobile : le noeud le plus proche ; mobile : les 4 voisins), jamais sur un bord fixe.
 void GpuWave2D::sourceValues(int* nodes, float* values, int& count) const {
     count = 0;
     const double t = steps_ * dt_;
-    const double pi = 3.14159265358979323846;
     for (const waves::PointSource& src : sources_) {
-        if (count >= kMaxSources) break;
-        const int i = std::clamp(static_cast<int>(std::lround(src.x / dx_)), 0, nx_ - 1), j = std::clamp(static_cast<int>(std::lround(src.y / dx_)), 0, ny_ - 1);
-        const bool fixedNode = (i == 0 && !freeEdge_[0]) || (i == nx_ - 1 && !freeEdge_[1]) || (j == 0 && !freeEdge_[2]) || (j == ny_ - 1 && !freeEdge_[3]);
-        if (fixedNode) continue;
-        const double period = 2.0 * pi / src.omega;
-        const double r = src.rampPeriods > 0.0 ? std::min(1.0, t / (src.rampPeriods * period)) : 1.0;
-        const double ramp = std::sin(0.5 * pi * r) * std::sin(0.5 * pi * r);
-        nodes[2 * count] = i;
-        nodes[2 * count + 1] = j;
-        values[count] = static_cast<float>(ratio_ * src.amplitude * ramp * std::sin(src.omega * t));
-        ++count;
+        int si[4], sj[4];
+        double sw[4];
+        const int n = waves::pointSourceStencil(src, params_, t, si, sj, sw);
+        const double value = ratio_ * src.amplitude * waves::sourceRamp(t, src.omega, src.rampPeriods) * std::sin(src.omega * t);
+        for (int m = 0; m < n && count < kMaxSources; ++m) {
+            nodes[2 * count] = si[m];
+            nodes[2 * count + 1] = sj[m];
+            values[count] = static_cast<float>(value * sw[m]);
+            ++count;
+        }
     }
 }
 
@@ -107,14 +105,17 @@ void GpuWave2D::lineValues(int* nodes, float* values, int& count) const {
     count = 0;
     const double t = steps_ * dt_;
     for (const waves::LineSource& src : lines_) {
-        if (count >= kMaxLines) break;
-        int i, j0, j1;
-        if (!waves::lineSourceNodes(src, params_, i, j0, j1)) continue;
-        nodes[3 * count] = i;
-        nodes[3 * count + 1] = j0;
-        nodes[3 * count + 2] = j1;
-        values[count] = static_cast<float>(ratio_ * dx_ * src.amplitude * waves::sourceRamp(t, src.omega, src.rampPeriods) * std::sin(src.omega * t));
-        ++count;
+        int cols[2], j0, j1;
+        double cw[2];
+        const int n = waves::lineSourceColumns(src, params_, t, cols, cw, j0, j1);
+        const double value = ratio_ * dx_ * src.amplitude * waves::sourceRamp(t, src.omega, src.rampPeriods) * std::sin(src.omega * t);
+        for (int m = 0; m < n && count < kMaxLines; ++m) {
+            nodes[3 * count] = cols[m];
+            nodes[3 * count + 1] = j0;
+            nodes[3 * count + 2] = j1;
+            values[count] = static_cast<float>(value * cw[m]);
+            ++count;
+        }
     }
 }
 

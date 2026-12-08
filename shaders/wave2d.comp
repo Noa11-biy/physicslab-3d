@@ -22,11 +22,11 @@ uniform int uNy;
 uniform float uDt;
 uniform ivec4 uFree;       // bord libre (1) ou fixe / absorbant (0) : gauche, droite, bas, haut
 uniform int uSourceCount;
-uniform ivec2 uSourceNode[4];
-uniform float uSourceValue[4];
+uniform ivec2 uSourceNode[16];   // O5 : une source mobile occupe 4 entrées (poids bilinéaires déjà dans la valeur)
+uniform float uSourceValue[16];
 uniform int uLineCount;
-uniform ivec3 uLineNode[2];   // colonne i, ligne j0, ligne j1
-uniform float uLineValue[2];
+uniform ivec3 uLineNode[4];   // colonne i, ligne j0, ligne j1 (une ligne mobile occupe deux colonnes)
+uniform float uLineValue[4];
 
 void main() {
     const ivec2 p = ivec2(gl_GlobalInvocationID.xy);
