@@ -1,5 +1,7 @@
 # Devlog du domaine Mécanique (M0 à M7)
 
+> Le devlog couvre deux domaines : **Mécanique** (ce fichier) et **Ondes**, O0 à O5, dans [Ondes.md](Ondes.md).
+
 Journal de développement de PhysicsLab 3D pour tout le domaine **Mécanique**, écrit en fin de domaine (2026-10-09). Un fichier par module ; ce fichier donne la vue d'ensemble, la méthode, ce que les mesures ont **corrigé**, et comment tout revérifier.
 
 Provenance des chiffres : ils viennent de l'exécution réelle, relevés module par module (valeurs de `docs/PASSATION.md`, section 2) et, pour M7, de la session de développement du 2026-10-09 (journaux de `--gpu-test`). Les bornes correspondantes sont **vérifiées en continu** par `tests/test_core.cpp` (76 fonctions de test, 3311 lignes, tout passe). Au moment d'écrire ce devlog quatre valeurs clés ont été recalculées sur le code actuel et coïncident : `T/T0 = 1,0732` du pendule à 60°, l'énergie du huit `−1,28714199` (période 6,32591398), la constante du temps de contact de Hertz `2,943275`, le spin critique de la toupie `12,12847 rad/s`.
