@@ -168,6 +168,12 @@ void GpuWave2D::readField(std::vector<float>& out) const {
     glGetNamedBufferSubData(field_[slot_], 0, static_cast<GLsizeiptr>(out.size() * sizeof(float)), out.data());
 }
 
+float GpuWave2D::readValue(int index) const {
+    float v = 0.0f;
+    glGetNamedBufferSubData(field_[slot_], static_cast<GLintptr>(index) * static_cast<GLintptr>(sizeof(float)), sizeof(float), &v);
+    return v;
+}
+
 double GpuWave2D::benchmark(int steps) {
     GLuint query = 0;
     glGenQueries(1, &query);

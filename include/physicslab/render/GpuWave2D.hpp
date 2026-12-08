@@ -27,6 +27,8 @@ public:
 
     // Champ u^n courant (nx * ny floats), après attente des pas en file.
     void readField(std::vector<float>& out) const;
+    // Valeur d'un seul noeud (indice j * nx + i) du champ courant : un micro, sans relire tout le champ.
+    float readValue(int index) const;
     // Attend la fin des pas en file ; renvoie la durée écoulée du GPU pour ces pas (secondes), mesurée par requête GL_TIME_ELAPSED autour d'un lot de pas.
     double benchmark(int steps);
 
