@@ -40,6 +40,7 @@
 #include "LorentzModule.hpp"
 #include "BottleModule.hpp"
 #include "PoissonModule.hpp"
+#include "CoulombModule.hpp"
 #include "physicslab/core/Level.hpp"
 #include "physicslab/render/Camera.hpp"
 #include "physicslab/render/Renderer.hpp"
@@ -358,6 +359,7 @@ int App::run(const AppOptions& options) {
     modules_.push_back(std::make_unique<LorentzModule>());
     modules_.push_back(std::make_unique<BottleModule>());
     modules_.push_back(std::make_unique<PoissonModule>());
+    modules_.push_back(std::make_unique<CoulombModule>(PHYSICSLAB_SHADER_DIR));
     activate(std::clamp(options.simulation - 1, 0, static_cast<int>(modules_.size()) - 1));
 
     using Clock = std::chrono::steady_clock;

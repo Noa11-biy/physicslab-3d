@@ -10,6 +10,7 @@
 
 #include "physicslab/core/Solver.hpp"
 #include "physicslab/core/Vec3.hpp"
+#include "physicslab/electro/Coulomb.hpp"
 #include "physicslab/mechanics/NBody.hpp"
 #include "physicslab/render/GpuNBody.hpp"
 #include "physicslab/render/GpuWave2D.hpp"
@@ -398,6 +399,32 @@ WaveDiff waveCompare(waves::Wave2D& cpu, GpuWave2D& gpu, int steps) {
     return d;
 }
 
+// E2b : le shader de gravitation calcule le champ de Coulomb. Avec des charges signées à la place des masses et G = -k, a_i = G sum q_j (r_j - r_i) / r^3
+// est le champ électrique E_i, et le potentiel renvoyé par le shader donne l'énergie électrostatique U = 1/2 sum q_i V_i.
+void coulombGpuTests(GpuNBody& gpu) {
+    std::printf("\n[6] Champ de Coulomb (E2b) : shader de gravitation, charges signées, GPU float contre CPU double\n");
+    gpu.setCentering(false);  // le barycentre pondéré par des charges de somme nulle n'a pas de sens
+    for (int n : {2, 127, 129, 1000, 4000}) {
+        const electro::CoulombProblem p = electro::CoulombProblem::plasma(n, 11, 0.3, 0.05);
+        std::vector<double> pos(3 * n), E(3 * n), Eg(3 * n);
+        for (int i = 0; i < n; ++i) { pos[3 * i] = p.position[i].x; pos[3 * i + 1] = p.position[i].y; pos[3 * i + 2] = p.position[i].z; }
+        electro::coulomb::fields(pos.data(), p.charge.data(), n, 1.0, p.softening, E.data());
+        gpu.setBodies(pos.data(), p.charge.data(), n);
+        gpu.compute(-1.0, p.softening);
+        gpu.readAccelerations(Eg.data());
+        double num = 0.0, den = 0.0;
+        for (int i = 0; i < 3 * n; ++i) { num += (Eg[i] - E[i]) * (Eg[i] - E[i]); den += E[i] * E[i]; }
+        const double rel = std::sqrt(num / den);
+        const double uCpu = electro::coulomb::potentialEnergy(pos.data(), p.charge.data(), n, 1.0, p.softening);
+        const double uGpu = gpu.potentialEnergy();
+        const double uRel = std::abs(uGpu - uCpu) / (std::abs(uCpu) + 1e-300);
+        std::printf("  N = %5d : champ, écart relatif global %.2e ; énergie GPU %+.6f, CPU %+.6f (écart relatif %.2e)\n", n, rel, uGpu, uCpu, uRel);
+        check(rel < 2e-5, "champ de Coulomb GPU float trop éloigné du CPU double");
+        if (n > 2) check(uRel < 5e-3, "énergie électrostatique GPU trop éloignée du CPU double");
+    }
+    gpu.setCentering(true);
+}
+
 void waveGpuTests(const std::string& shaderDir) {
     std::printf("\n[5] Équation d'onde 2D en milieu variable (O3) : GPU float contre CPU double\n");
     GpuWave2D gpu;
@@ -772,6 +799,8 @@ int runGpuTest(const std::string& shaderDir, int maxN) {
         check(r5000.gpu.momentum <= kMaxDriftFloat, "amas N = 5000 : dérive d'impulsion du GPU float trop grande");
         check(r5000.gpu.angular <= kMaxDriftFloat, "amas N = 5000 : dérive de moment cinétique du GPU float trop grande");
     }
+
+    coulombGpuTests(gpuF);
 
     waveGpuTests(shaderDir);
 
