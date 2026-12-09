@@ -42,17 +42,32 @@ add_library(physicslab_core STATIC
     src/mechanics/Collision.cpp
     src/mechanics/Bounce.cpp
     src/mechanics/Cradle.cpp
-    src/mechanics/RigidBody.cpp)
+    src/mechanics/RigidBody.cpp
+    src/waves/Fft.cpp
+    src/waves/Wave.cpp
+    src/waves/String.cpp
+    src/waves/Dispersion.cpp
+    src/waves/Diffraction.cpp
+    src/waves/Acoustics.cpp)
 target_include_directories(physicslab_core PUBLIC include)
 physicslab_warnings(physicslab_core)
+# Les boucles de grille des ondes (O0 à O5) sont 10 fois trop lentes sans optimisation : même en Debug, ces fichiers sont compilés en -O2
+# (les assert restent actifs, NDEBUG n'est pas défini). Sans cela test_waves dépassait la minute.
+if(NOT MSVC)
+    set_source_files_properties(src/waves/Wave.cpp src/waves/Acoustics.cpp src/waves/Diffraction.cpp src/waves/Fft.cpp
+        PROPERTIES COMPILE_OPTIONS "$<$<CONFIG:Debug>:-O2>")
+endif()
 
 # --- Rendu OpenGL (découplé de la physique) ---
 add_library(physicslab_render STATIC
     src/render/Camera.cpp
     src/render/Renderer.cpp
-    src/render/GpuNBody.cpp)
+    src/render/FieldPlot.cpp
+    src/render/GpuProgram.cpp
+    src/render/GpuNBody.cpp
+    src/render/GpuWave2D.cpp)
 target_include_directories(physicslab_render PUBLIC include)
-target_link_libraries(physicslab_render PUBLIC glad)
+target_link_libraries(physicslab_render PUBLIC glad physicslab_core)
 physicslab_warnings(physicslab_render)
 
 # --- Application ---
@@ -71,7 +86,13 @@ add_executable(physicslab
     src/app/FrictionModule.cpp
     src/app/BounceModule.cpp
     src/app/CradleModule.cpp
-    src/app/RigidBodyModule.cpp)
+    src/app/RigidBodyModule.cpp
+    src/app/WaveModule.cpp
+    src/app/StringModule.cpp
+    src/app/DispersionModule.cpp
+    src/app/WaveTankModule.cpp
+    src/app/YoungModule.cpp
+    src/app/AcousticsModule.cpp)
 target_link_libraries(physicslab PRIVATE physicslab_core physicslab_render glfw imgui implot)
 target_compile_definitions(physicslab PRIVATE
     PHYSICSLAB_SHADER_DIR="${CMAKE_SOURCE_DIR}/shaders")
@@ -84,6 +105,12 @@ if(PHYSICSLAB_BUILD_TESTS)
     target_link_libraries(test_core PRIVATE physicslab_core)
     physicslab_warnings(test_core)
     add_test(NAME core COMMAND test_core)
+
+    # Ondes : un exécutable par domaine (test_core.cpp dépasse déjà 3000 lignes).
+    add_executable(test_waves tests/test_waves.cpp)
+    target_link_libraries(test_waves PRIVATE physicslab_core)
+    physicslab_warnings(test_waves)
+    add_test(NAME waves COMMAND test_waves)
 
     # Test GPU (M7) : exige un pilote OpenGL 4.5 avec compute shaders, donc désactivé par défaut (machines sans écran, intégration continue).
     option(PHYSICSLAB_GPU_TESTS "Ajouter le test GPU (--gpu-test) à ctest" OFF)

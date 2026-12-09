@@ -6,15 +6,16 @@ const JSZip = require("jszip");
 const T = require("./lib/theme");
 const { makeRenderer, inline, numberingConfig } = require("./lib/render");
 
-const OUT = process.argv[2] || path.join(__dirname, "cours.docx");
-const PAGES_FILE = path.join(__dirname, "pages.json");
+const COURSE = require("./courses").current;
+const OUT = process.argv[2] || path.join(__dirname, "cours" + COURSE.suffix + ".docx");
+const PAGES_FILE = path.join(__dirname, "pages" + COURSE.suffix + ".json");
 const pages = fs.existsSync(PAGES_FILE) ? JSON.parse(fs.readFileSync(PAGES_FILE, "utf8")) : {};
 
-const chapters = ["ch1", "ch2", "ch3", "ch4", "ch5", "ch6", "ch7"].filter((n) => fs.existsSync(path.join(__dirname, "content", n + ".js"))).map((n) => require("./content/" + n));
-const front = require("./content/front");
-const back = require("./content/back");
+const chapters = COURSE.chapters.filter((n) => fs.existsSync(path.join(__dirname, COURSE.content, n + ".js"))).map((n) => require("./" + COURSE.content + "/" + n));
+const front = require("./" + COURSE.content + "/front");
+const back = require("./" + COURSE.content + "/back");
 
-const COURSE_TITLE = "La mécanique par la simulation";
+const COURSE_TITLE = COURSE.title;
 
 // ------------------------------------------------------------------ titres et table des matières
 const headings = []; // { level, text, bm, section }
@@ -59,7 +60,7 @@ function footer() {
       new D.Paragraph({
         tabStops: [{ type: D.TabStopType.RIGHT, position: T.textWidth }],
         children: [
-          new D.TextRun({ text: "PhysicsLab 3D · cours de mécanique", size: 18, color: T.colors.grey }),
+          new D.TextRun({ text: COURSE.footer, size: 18, color: T.colors.grey }),
           new D.TextRun({ children: [new D.Tab(), "Page ", D.PageNumber.CURRENT], size: 18, color: T.colors.navy }),
         ],
       }),
@@ -174,8 +175,8 @@ const styles = {
 const doc = new D.Document({
   creator: "PhysicsLab 3D",
   title: COURSE_TITLE,
-  subject: "Cours de mécanique à six niveaux avec exercices corrigés",
-  description: "Cours compilé du domaine Mécanique de PhysicsLab 3D (modules M0 à M7)",
+  subject: COURSE.subject,
+  description: COURSE.description,
   styles,
   numbering: numberingConfig,
   sections,
@@ -221,6 +222,6 @@ D.Packer.toBuffer(doc).then(async (buf) => {
   zip.file("word/document.xml", xml);
   const out = await zip.generateAsync({ type: "nodebuffer", compression: "DEFLATE" });
   fs.writeFileSync(OUT, out);
-  fs.writeFileSync(path.join(__dirname, "headings.json"), JSON.stringify(headings, null, 1));
+  fs.writeFileSync(path.join(__dirname, "headings" + COURSE.suffix + ".json"), JSON.stringify(headings, null, 1));
   console.log("écrit", OUT, Math.round(out.length / 1024), "Kio ;", headings.length, "titres ;", chapters.length, "chapitres");
 });
