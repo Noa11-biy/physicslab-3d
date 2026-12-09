@@ -53,13 +53,14 @@ add_library(physicslab_core STATIC
     src/electro/Bottle.cpp
     src/electro/Poisson.cpp
     src/electro/Coulomb.cpp
-    src/electro/BiotSavart.cpp)
+    src/electro/BiotSavart.cpp
+    src/electro/Fdtd.cpp)
 target_include_directories(physicslab_core PUBLIC include)
 physicslab_warnings(physicslab_core)
 # Les boucles de grille des ondes (O0 à O5) sont 10 fois trop lentes sans optimisation : même en Debug, ces fichiers sont compilés en -O2
 # (les assert restent actifs, NDEBUG n'est pas défini). Sans cela test_waves dépassait la minute.
 if(NOT MSVC)
-    set_source_files_properties(src/waves/Wave.cpp src/waves/Acoustics.cpp src/waves/Diffraction.cpp src/waves/Fft.cpp src/electro/Poisson.cpp src/electro/Coulomb.cpp src/electro/BiotSavart.cpp
+    set_source_files_properties(src/waves/Wave.cpp src/waves/Acoustics.cpp src/waves/Diffraction.cpp src/waves/Fft.cpp src/electro/Poisson.cpp src/electro/Coulomb.cpp src/electro/BiotSavart.cpp src/electro/Fdtd.cpp
         PROPERTIES COMPILE_OPTIONS "$<$<CONFIG:Debug>:-O2>")
 endif()
 
@@ -102,7 +103,8 @@ add_executable(physicslab
     src/app/BottleModule.cpp
     src/app/PoissonModule.cpp
     src/app/CoulombModule.cpp
-    src/app/CoilsModule.cpp)
+    src/app/CoilsModule.cpp
+    src/app/FdtdModule.cpp)
 target_link_libraries(physicslab PRIVATE physicslab_core physicslab_render glfw imgui implot)
 target_compile_definitions(physicslab PRIVATE
     PHYSICSLAB_SHADER_DIR="${CMAKE_SOURCE_DIR}/shaders")
@@ -142,6 +144,11 @@ if(PHYSICSLAB_BUILD_TESTS)
     target_link_libraries(test_biot PRIVATE physicslab_core)
     physicslab_warnings(test_biot)
     add_test(NAME biot COMMAND test_biot)
+
+    add_executable(test_fdtd tests/test_fdtd.cpp)
+    target_link_libraries(test_fdtd PRIVATE physicslab_core)
+    physicslab_warnings(test_fdtd)
+    add_test(NAME fdtd COMMAND test_fdtd)
 
     # Test GPU (M7) : exige un pilote OpenGL 4.5 avec compute shaders, donc désactivé par défaut (machines sans écran, intégration continue).
     option(PHYSICSLAB_GPU_TESTS "Ajouter le test GPU (--gpu-test) à ctest" OFF)
