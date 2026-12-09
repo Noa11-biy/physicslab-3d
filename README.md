@@ -33,7 +33,7 @@ cmake -S . -B build -G Ninja
 cmake --build build
 ctest --test-dir build --output-on-failure   # tests de validation
 ./build/physicslab                           # lance l'application
-./build/physicslab --level 5 --sim 4        # niveau pédagogique 5 (1 à 6), simulation 4 (1 à 19 : M1, M2, M3, M3b, M4a, M4b, M5a, M5b, M5c, M6, M7, O0, O1, O2, O3, O4, O5, E0, E1)
+./build/physicslab --level 5 --sim 4        # niveau pédagogique 5 (1 à 6), simulation 4 (1 à 20 : M1, M2, M3, M3b, M4a, M4b, M5a, M5b, M5c, M6, M7, O0, O1, O2, O3, O4, O5, E0, E1, E2)
 ./build/physicslab --gpu-test               # M7, O3 à O5 : compare les calculs du GPU (compute shaders : N corps, équation d'onde 2D, écran à fentes, sources mobiles) au CPU double, mesure les temps
 ```
 
@@ -80,6 +80,7 @@ Ordre de progression (cocher au fil des modules) :
 - [ ] Électrodynamique (en cours, branche `module/electrodynamique`)
   - [x] E0 : particule chargée dans E et B uniformes, force de Lorentz, intégrateur de Boris contre Euler et RK4, solution exacte (hélice, dérive E×B) ; `--sim 18`
   - [x] E1 : bouteille magnétique (miroir, invariant adiabatique μ, cône de perte, rebond harmonique, flèches du champ, ensemble de particules) ; `--sim 19`
+  - [x] E2 : électrostatique sur grille, équation de Poisson 2D par Jacobi, Gauss-Seidel, SOR et multigrille (charges, dipôle, condensateur plan, quadrupôle ; flux de Gauss, facteurs de convergence contre la théorie) ; `--sim 20`
 - [ ] Fluides
 - [ ] Plasma
 - [ ] Atomique / Quantique / Nucléaire

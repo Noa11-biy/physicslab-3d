@@ -50,13 +50,14 @@ add_library(physicslab_core STATIC
     src/waves/Diffraction.cpp
     src/waves/Acoustics.cpp
     src/electro/Lorentz.cpp
-    src/electro/Bottle.cpp)
+    src/electro/Bottle.cpp
+    src/electro/Poisson.cpp)
 target_include_directories(physicslab_core PUBLIC include)
 physicslab_warnings(physicslab_core)
 # Les boucles de grille des ondes (O0 à O5) sont 10 fois trop lentes sans optimisation : même en Debug, ces fichiers sont compilés en -O2
 # (les assert restent actifs, NDEBUG n'est pas défini). Sans cela test_waves dépassait la minute.
 if(NOT MSVC)
-    set_source_files_properties(src/waves/Wave.cpp src/waves/Acoustics.cpp src/waves/Diffraction.cpp src/waves/Fft.cpp
+    set_source_files_properties(src/waves/Wave.cpp src/waves/Acoustics.cpp src/waves/Diffraction.cpp src/waves/Fft.cpp src/electro/Poisson.cpp
         PROPERTIES COMPILE_OPTIONS "$<$<CONFIG:Debug>:-O2>")
 endif()
 
@@ -96,7 +97,8 @@ add_executable(physicslab
     src/app/YoungModule.cpp
     src/app/AcousticsModule.cpp
     src/app/LorentzModule.cpp
-    src/app/BottleModule.cpp)
+    src/app/BottleModule.cpp
+    src/app/PoissonModule.cpp)
 target_link_libraries(physicslab PRIVATE physicslab_core physicslab_render glfw imgui implot)
 target_compile_definitions(physicslab PRIVATE
     PHYSICSLAB_SHADER_DIR="${CMAKE_SOURCE_DIR}/shaders")
@@ -121,6 +123,11 @@ if(PHYSICSLAB_BUILD_TESTS)
     target_link_libraries(test_electro PRIVATE physicslab_core)
     physicslab_warnings(test_electro)
     add_test(NAME electro COMMAND test_electro)
+
+    add_executable(test_poisson tests/test_poisson.cpp)
+    target_link_libraries(test_poisson PRIVATE physicslab_core)
+    physicslab_warnings(test_poisson)
+    add_test(NAME poisson COMMAND test_poisson)
 
     # Test GPU (M7) : exige un pilote OpenGL 4.5 avec compute shaders, donc désactivé par défaut (machines sans écran, intégration continue).
     option(PHYSICSLAB_GPU_TESTS "Ajouter le test GPU (--gpu-test) à ctest" OFF)
