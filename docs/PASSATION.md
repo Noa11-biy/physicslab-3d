@@ -59,6 +59,7 @@ Moléculaire, Information quantique, Particules, Géophysique, Météo, Biophysi
 | O3 | Cuve à ondes : milieu à vitesse variable c(x, y), sources ponctuelles, réfraction de Snell et réflexion (Fresnel, réflexion totale), CPU double et GPU float (`--sim 15`, `--gpu-test` [5]) | fait |
 | O4 | Young et diffraction : écran à fentes (masque de faces fermées), source en ligne (onde plane), 1 à 5 fentes, Fraunhofer (formule et FFT), Rayleigh-Sommerfeld, phase de la grille, CPU / GPU (`--sim 16`, `--gpu-test` [5]) | fait |
 | O5 | Acoustique : tuyau d'orgue axisymétrique (r, z), bouché ou ouvert, avec ou sans bride, correction d'extrémité contre Levine-Schwinger exact ; effet Doppler (sources mobiles sous-maille, ponctuelle et en ligne), cône de Mach ; CPU / GPU (`--sim 17`, `--gpu-test` [5]) | fait |
+| E0 | Électrodynamique, socle : force de Lorentz, intégrateur de Boris (kick - rotation - kick, dérive par demi-pas), solution exacte en champs uniformes (hélice, dérive E×B), `--sim 18` | fait |
 
 Dépôt : https://github.com/Noa11-biy/physicslab-3d (public, licence MIT). Branche de travail : `module/ondes` (la Mécanique est dans `main`, tag `mecanique-1` ;
 fin de domaine : merge `--no-ff` dans `main` puis tag annoté). Conventions de commit : préfixes `feat(ondes): ...`, `fix:`, `docs:`,
@@ -228,6 +229,9 @@ module (c'est le souhait de l'utilisateur).
   **Doppler**, formule de la grille : omega' = omega0 +- v k(omega'), k donné par sin(omega dt / 2) = C sin(k dx / 2), première racine au-dessus de omega0 (devant ; g n'est pas monotone près de la coupure : une recherche par bissection sur tout l'intervalle rendait NaN à v = 0,6). **Ondes planes** (ligne source mobile, couloir de 160 m à bords libres, f0 = 1 Hz, c = 1 m/s, 20 cases par lambda, fenêtres de 40 s devant et 80 s derrière) : derrière, mesure = grille à +1,9e-7 / -2,4e-7 / +4,5e-7 (v = 0,2 / 0,4 / 0,6) quand le continu se trompe de -3,0e-4 / -3,9e-4 / -3,8e-4 ; devant, -7,5e-4 / +2,4e-4 / -5,2e-4 (le continu : -1,0e-3 / -5,1e-3 / -2,8e-2 : 1,25000 / 1,66667 / 2,50000 contre 1,25131 / 1,67517 / 2,57240 sur la grille). **Source ponctuelle en 2D** (cuve 40 x 10 m, éponge 2 m, v = 0,4) : devant 1,67527 pour 1,67517 (+6,1e-5), derrière 0,71280 pour 0,71401 (-1,7e-3 ; sillage de la fonction de Green 2D et éponge). **GPU float contre CPU double** : source ponctuelle supersonique (1,3 c) et ligne mobile (0,37 c), 321 x 161, 700 pas : écart max 2,5e-6, L2 2,3e-6.
   **Module `--sim 17`** : tuyau L = 0,3 m bouché, 6 cellules par rayon, 240 x 96 cellules, CPU 0,03 ms par pas (-O2) : f mesurées 267,3 / 805,4 / 1344,5 / 1888,4 / 2434,9 / 2981,5 Hz (formule sans correction 285,8 / 857,5 / ... : 6,5 % trop aiguë au fondamental). Doppler v = 0,5 (cuve 30 x 12 m, 601 x 241 noeuds, CPU 0,8 ms par pas) : devant 2,023 Hz (continu 2,000, grille 2,0228), derrière 0,667 (continu 0,6667, grille 0,6664) ; v = 1,3 : cône de Mach alpha = 50,3°, derrière 0,443 pour 0,435 (+1,8 %).
   **Durée des tests** : test_waves 63 s → 9 s en passant les fichiers d'ondes en -O2 même en Debug (CMake, `set_source_files_properties`, les assert restent actifs) ; avec O5 : 18 s (ctest complet 24 s).
+- **Électrodynamique, E0 : particule chargée et méthode de Boris** (`electro/Lorentz`, `tests/test_electro.cpp`, `src/app/LorentzModule`, `--sim 18`). **Sources (alphaXiv, 2026-12-09)** : Wang, Zhang, Ye, Xu, arXiv:2503.18482 (Boris : rotation d'angle θ = 2 arctan(B Δt / 2), |v| conservée en B pur, volume de l'espace des phases conservé, ordre 2 ; Boris suit mieux le centre-guide, la rotation d'angle B Δt (G²h) suit mieux la gyration) ; Qin et al., Phys. Plasmas 20, 084503 (2013), cité par cet article.
+  **Intégrateur** : demi-dérive, champs lus à mi-pas, kick de Boris, demi-dérive (état toujours synchronisé, réversible). **Mesures (test_electro, tout passe, 0,05 s)** : proton dans 1 T, ωc = 9,57883e7 rad/s, T = 65,594 ns, rayon à 1e6 m/s = 1,04397 cm ; solution exacte : résidu de l'EDO 2,7e-10 (E et B obliques), rayon et |v| constants à 7e-16, dérive E×B égale à E/B à 1e-12 pour q = ±1 et +7. Boris, B pur, 1e5 pas : |v|/|v0| - 1 = 2,9e-14 (ωc Δt = 0,1) à 2,0e-11 (ωc Δt = 20), arrondi accumulé et non erreur de méthode ; angle mesuré = 50 × 2 arctan(ωc Δt / 2) à 1e-10 ; pente de convergence 2,000 (Boris) et 4,000 (RK4) ; 200 périodes à 20 pas par période : énergie Boris -4,4e-14, RK4 -5,14 %, Euler explicite +3,2e163 (|v| × √(1 + (ωc Δt)²) par pas) ; réversibilité aller-retour sur 400 pas en champs variables : 8,2e-14 ; dérive E×B vue par Boris à ωc Δt = 1 : 0,50002 (E/B = 0,5). **Contrepartie de Boris** : la phase. À 20 pas par période la pulsation numérique vaut 0,99189 ωc, et l'écart de position atteint 0,91 rayon de Larmor après 18 périodes (RK4 : 9,5e-3), alors que son énergie est exacte : le module l'affiche, c'est le point pédagogique.
+  **Module `--sim 18`** : proton ou électron, B de 1 mT à 2 T, vitesse de 10 à 30000 km/s (le module signale le domaine relativiste au-delà de 0,1 c), angle v-B, E perpendiculaire et parallèle, pas par période (3 à 200), trois méthodes comparées à la solution exacte (courbes d'écart d'énergie et de position, tableau), échelle de la scène calée sur la boîte englobante de la trajectoire exacte ; une méthode qui sort du cadre (Euler) voit sa trace arrêtée.
 
 ## 3. Architecture du code
 
@@ -246,6 +250,7 @@ include/physicslab/
                nutationPeriod, sleepingCriticalSpin ; RotationIntegrator : EulerRotation, RK4Rotation(renormalize), LieHeunRotation, SplittingRotation ; integrateRotation, rotationDistance),
                NBody (nbody::accelerations : interface « force sur chaque particule » découplée de l'intégrateur, reprise par le GPU en M7 ; NBodyProblem::plummer / plummerCollision : sphères de
                Plummer à l'équilibre en O(N), pour l'amas du module GPU)
+  electro/     Lorentz (E0 : Particle, Fields, FieldFunction, exactUniform (hélice + dérive E×B), borisStep (dérive - kick - dérive), lorentzRhs / toState / fromState pour les Solver, runBoris / runSolver, cyclotronOmega / gyroRadius / driftVelocity / borisOmega)
   waves/       Fft (Cooley-Tukey base 2 : fft, ifft, dft de référence, amplitudeSpectrum, windowedSpectrum (Hann), peakFromSpectrum / peakFrequency (parabole sur ln|X|)),
                Dispersion (O2 : formules exactes du saute-mouton, espace de noms `waves::dispersion` : phaseRatio1D/2D, groupRatio1D, growthPerStep1D/2D, cflLimit, + O3 omegaDt2D et groupVelocity2D ; Wave1D::setStates pour un état initial cohérent avec la grille),
                Acoustics (O5 : espace de noms `waves::acoustics` : endCorrectionUnflanged (Aarts 2026), constantes des corrections, AxisymmetricWave (solveur r, z, cellules pleines et faces fermées), PipeSpec / makePipe, pipeFrequency, effectiveLength (nombre d'onde de la grille), dopplerFrequency et dopplerFrequencyGrid) ; Wave : + `PointSource::vx, vy` et `pointSourceStencil` (4 noeuds bilinéaires), `LineSource::vx` et `lineSourceColumns` ; GpuWave2D : + `readValue` (un micro),
@@ -260,7 +265,7 @@ include/physicslab/
                GpuNBody (M7 : accélérations O(N²) par tuiles + kick-drift-kick en SSBO, float ou double, centrage sur le barycentre, potentiel dans le shader, envois découpés à ~50 ms, requêtes de temps par lots)
 src/core, src/mechanics, src/waves, src/render   implémentations
 src/app/       Application (fenêtre, thème, disposition, menu rangé par domaine via `SimulationModule::domain()`, boucle), SimulationModule (interface),
-               UiCommon (SolverSet, StepClock, drawResultTable, Series, sliders), un module par simulation ; GpuTest (`--gpu-test`, validation GPU/CPU), GpuNBodyModule (`--sim 11`), WaveModule (`--sim 12`), StringModule (`--sim 13`), DispersionModule (`--sim 14`), WaveTankModule (`--sim 15`), YoungModule (`--sim 16`), AcousticsModule (`--sim 17`)
+               UiCommon (SolverSet, StepClock, drawResultTable, Series, sliders), un module par simulation ; GpuTest (`--gpu-test`, validation GPU/CPU), GpuNBodyModule (`--sim 11`), WaveModule (`--sim 12`), StringModule (`--sim 13`), DispersionModule (`--sim 14`), WaveTankModule (`--sim 15`), YoungModule (`--sim 16`), LorentzModule (`--sim 18`), AcousticsModule (`--sim 17`)
 tools/         screenshot.ps1 (capture automatique) ; cours/ (générateur du cours Word et PDF : texte, mise en page, figures, calcul des corrigés)
 docs/          PASSATION.md, devlog/ (un fichier par module), cours/ (Word et PDF), roue-des-domaines.html (page autonome : les 9 domaines, ce qui est prêt, briques à construire, cas de référence, prompt de reprise à copier ; à ouvrir dans un navigateur)
 shaders/       line.vert, line.frag, nbody.comp (accélérations + potentiel), nbody_step.comp (coup de pied et dérive), wave2d.comp (O3 : un pas de l'équation d'onde 2D, groupes 16 × 16)
@@ -406,7 +411,23 @@ niveaux 1, 3, 5 et 6 d'un nouveau module, et un ancien module pour la non-régre
 Options de l'application : `--level 1..6`, `--sim 1..17` (12 = O0 impulsion sur une grille, 13 = O1 corde vibrante, 14 = O2 dispersion et CFL, 15 = O3 cuve à ondes, 16 = O4 Young et diffraction, 17 = O5 acoustique (tuyau d'orgue, Doppler) ; 1 = M1, 2 = M2, 3 = M3 pendule simple, 4 = M3b pendule double, 5 = M4a Kepler,
 6 = M4b N corps, 7 = M5a frottement sec, 8 = M5b chocs et rebonds, 9 = M5c berceau de Newton, 10 = M6 corps rigide, 11 = M7 N corps sur GPU), `--smoke-test`, `--gpu-test [--gpu-max-n N]` (temps jusqu'à N ; 16000 par défaut, 200000 pour le débit maximal ; option CMake `PHYSICSLAB_GPU_TESTS` pour l'ajouter à ctest). Navigation 3D : clic gauche tourner, clic droit/milieu déplacer, molette zoomer.
 
-## 6. Suite : domaine Ondes (en cours) ; rappel des livrables de la Mécanique (tous faits)
+## 6. Suite : domaine Électrodynamique (en cours, branche `module/electrodynamique`) ; Ondes terminées (tag `ondes-1`) ; rappel des livrables de la Mécanique (tous faits)
+
+### Domaine Électrodynamique : feuille de route validée par l'utilisateur (2026-12-09), unités SI réelles, ≈ 7 modules
+
+| Module | Contenu | Cas de référence |
+|---|---|---|
+| E0 | Socle : force de Lorentz, Boris, solution exacte, `--sim 18` (**fait**) | |
+| E1 | Cyclotron et dérive E×B, plusieurs particules, champs de vecteurs 3D (flèches) | r = m v⊥ / (\|q\| B), ω = \|q\| B / m ; v_d = E / B |
+| E2 | Coulomb (N-corps GPU, charges de signes opposés) et Poisson sur grille (relaxation, multigrille) | potentiel du dipôle |
+| E3 | Biot-Savart, bobines de Helmholtz, lignes de champ | B = (4/5)^(3/2) μ0 N I / R ≈ 0,716 μ0 N I / R |
+| E4 | Onde EM en FDTD (grille de Yee), interface, PML (règle la dette des Ondes : éponge qui réfléchit les grandes longueurs d'onde) | c = 1 / √(ε0 μ0), Fresnel en incidence normale |
+| E5 | Circuit RLC (ressort amorti forcé de M2) | ω0 = 1 / √(LC), facteur Q |
+| E6 | Rayonnement d'un dipôle oscillant, FDTD axisymétrique (3D trop lourd sur Intel UHD, TDR) | puissance ∝ ω⁴ |
+
+Valeurs à revérifier sur alphaXiv au début de chaque module. Ordre proposé : E0, E1, E2, E3, E4, E5, E6 (E4 peut être avancé).
+
+### Rappel : domaine Ondes (terminé, tag `ondes-1`)
 
 ### Domaine Ondes : feuille de route validée par l'utilisateur (2026-10-09, « je te laisse faire »), ≈ 6 modules
 
