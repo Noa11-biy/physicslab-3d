@@ -7,6 +7,7 @@
 
 #include "physicslab/core/Constants.hpp"
 #include "physicslab/core/Solver.hpp"
+#include "physicslab/electro/Bottle.hpp"
 #include "physicslab/electro/Lorentz.hpp"
 
 namespace {
@@ -224,6 +225,103 @@ void testBorisDriftNumerical() {
     CHECK_NEAR(vdx, 0.5, 1e-3);
 }
 
+// ---------------------------------------------------------------- E1 : bouteille magnétique
+// Unités q = m = 1, B0 = 1, |v| = 1, demi-longueur L = 60 : rayon de Larmor <= 1, soit L_B >> r_L.
+MagneticBottle testBottle(double R) {
+    MagneticBottle b;
+    b.B0 = 1.0;
+    b.R = R;
+    b.length = 60.0;
+    return b;
+}
+double bottleDt(const MagneticBottle& b) { return 2.0 * pi / (b.B0 * b.R * 24.0); }  // 24 pas par période au miroir
+
+void testBottleDivergence() {
+    const MagneticBottle b = testBottle(3.0);
+    double worst = 0.0;
+    const Vec3 pts[] = {{0.3, -0.2, 10.0}, {-0.5, 0.4, -33.0}, {0.1, 0.1, 55.0}};
+    for (const Vec3& x : pts) {
+        const double h = 1e-4;
+        const double div = (b.fields({x.x + h, x.y, x.z}).B.x - b.fields({x.x - h, x.y, x.z}).B.x) / (2 * h) +
+                           (b.fields({x.x, x.y + h, x.z}).B.y - b.fields({x.x, x.y - h, x.z}).B.y) / (2 * h) +
+                           (b.fields({x.x, x.y, x.z + h}).B.z - b.fields({x.x, x.y, x.z - h}).B.z) / (2 * h);
+        worst = std::max(worst, std::abs(div));
+    }
+    std::printf("bouteille : |div B| maximal = %.2e (B ~ 1)\n", worst);
+    CHECK(worst < 1e-8);
+    CHECK_NEAR(b.Bz(0.0), 1.0, 1e-15);
+    CHECK_NEAR(b.Bz(60.0), 3.0, 1e-15);
+    CHECK_NEAR(b.trappedFraction(), std::sqrt(2.0 / 3.0), 1e-15);
+}
+
+void testBottleBounce() {
+    // alpha = 60 degres, R = 2 : point de rebroussement, période de rebond et invariance de mu
+    const MagneticBottle b = testBottle(2.0);
+    const double alpha = 60.0 * pi / 180.0;
+    Particle p = unitParticle({0, 0, 0}, {std::sin(alpha), 0.0, std::cos(alpha)});
+    const FieldFunction f = b.fieldFunction();
+    const double dt = bottleDt(b);
+    const double tb = b.bouncePeriod(1.0, alpha), zm = b.mirrorPoint(alpha);
+    const double mu0 = magneticMoment(p, f(p.x, 0.0).B);
+    double zmax = 0.0, muMin = mu0, muMax = mu0, vdrift = 0.0;
+    std::vector<double> crossings;  // passages de z = 0 vers le haut
+    double zPrev = p.x.z;
+    const int n = static_cast<int>(4.0 * tb / dt);
+    for (int i = 0; i < n; ++i) {
+        borisStep(p, f, i * dt, dt);
+        zmax = std::max(zmax, std::abs(p.x.z));
+        const double mu = magneticMoment(p, f(p.x, 0.0).B);
+        muMin = std::min(muMin, mu);
+        muMax = std::max(muMax, mu);
+        vdrift = std::max(vdrift, std::abs(p.v.norm() - 1.0));
+        if (zPrev < 0.0 && p.x.z >= 0.0) crossings.push_back((i + 1) * dt);
+        zPrev = p.x.z;
+    }
+    std::printf("bouteille, alpha = 60 deg, R = 2 : z_m mesuré %.3f (prévu %.3f) ; rayon de Larmor max %.3f ; mu varie de %.2f %% a %.2f %% ; |v| %.1e\n",
+                zmax, zm, 1.0 * std::sin(alpha) / 1.0, 100 * (muMin / mu0 - 1), 100 * (muMax / mu0 - 1), vdrift);
+    CHECK(std::abs(zmax / zm - 1.0) < 0.03);
+    CHECK((muMax - muMin) / mu0 < 0.02);
+    CHECK(vdrift < 1e-9);
+    CHECK(crossings.size() >= 3);
+    if (crossings.size() >= 3) {
+        const double period = (crossings.back() - crossings.front()) / static_cast<double>(crossings.size() - 1);
+        std::printf("  période de rebond mesurée %.2f, prévue %.2f (écart %.2f %%)\n", period, tb, 100 * (period / tb - 1));
+        CHECK(std::abs(period / tb - 1.0) < 0.02);
+    }
+}
+
+void testBottleLossCone() {
+    // distribution isotrope : |cos alpha| uniforme (échantillonnage régulier), fraction perdue = 1 - sqrt((R-1)/R)
+    for (double R : {2.0, 4.0}) {
+        const MagneticBottle b = testBottle(R);
+        const FieldFunction f = b.fieldFunction();
+        const double dt = bottleDt(b);
+        const double alphaC = b.lossConeAngle();
+        const int n = 300;
+        int lost = 0, wrong = 0;
+        for (int k = 0; k < n; ++k) {
+            const double ca = (k + 0.5) / n;  // |cos alpha|
+            const double sa = std::sqrt(1.0 - ca * ca);
+            Particle p = unitParticle({0, 0, 0}, {sa, 0.0, ca});
+            const bool predictedLost = std::asin(sa) < alphaC;
+            const double tEnd = 4.0 * b.bouncePeriod(1.0, std::max(alphaC, std::asin(sa)));
+            bool out = false;
+            const int steps = static_cast<int>(tEnd / dt);
+            for (int i = 0; i < steps && !out; ++i) {
+                borisStep(p, f, i * dt, dt);
+                out = std::abs(p.x.z) > b.length;
+            }
+            lost += out;
+            wrong += (out != predictedLost);
+        }
+        const double frac = static_cast<double>(lost) / n, theory = 1.0 - b.trappedFraction();
+        std::printf("cône de perte, R = %.0f : angle critique %.2f deg, fraction perdue %.4f (théorie %.4f), %d particules mal classées sur %d\n",
+                    R, alphaC * 180.0 / pi, frac, theory, wrong, n);
+        CHECK(std::abs(frac - theory) < 0.02);
+        CHECK(wrong <= n / 25);
+    }
+}
+
 }  // namespace
 
 int main() {
@@ -237,6 +335,9 @@ int main() {
     testBorisVersusRK4EnergyLongRun();
     testBorisTimeReversible();
     testBorisDriftNumerical();
+    testBottleDivergence();
+    testBottleBounce();
+    testBottleLossCone();
     if (g_failures == 0) {
         std::printf("test_electro : tout passe\n");
         return 0;

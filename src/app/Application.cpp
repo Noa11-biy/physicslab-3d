@@ -38,6 +38,7 @@
 #include "YoungModule.hpp"
 #include "AcousticsModule.hpp"
 #include "LorentzModule.hpp"
+#include "BottleModule.hpp"
 #include "physicslab/core/Level.hpp"
 #include "physicslab/render/Camera.hpp"
 #include "physicslab/render/Renderer.hpp"
@@ -354,6 +355,7 @@ int App::run(const AppOptions& options) {
     modules_.push_back(std::make_unique<YoungModule>(PHYSICSLAB_SHADER_DIR));
     modules_.push_back(std::make_unique<AcousticsModule>(PHYSICSLAB_SHADER_DIR));
     modules_.push_back(std::make_unique<LorentzModule>());
+    modules_.push_back(std::make_unique<BottleModule>());
     activate(std::clamp(options.simulation - 1, 0, static_cast<int>(modules_.size()) - 1));
 
     using Clock = std::chrono::steady_clock;

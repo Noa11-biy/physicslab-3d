@@ -49,7 +49,8 @@ add_library(physicslab_core STATIC
     src/waves/Dispersion.cpp
     src/waves/Diffraction.cpp
     src/waves/Acoustics.cpp
-    src/electro/Lorentz.cpp)
+    src/electro/Lorentz.cpp
+    src/electro/Bottle.cpp)
 target_include_directories(physicslab_core PUBLIC include)
 physicslab_warnings(physicslab_core)
 # Les boucles de grille des ondes (O0 à O5) sont 10 fois trop lentes sans optimisation : même en Debug, ces fichiers sont compilés en -O2
@@ -94,7 +95,8 @@ add_executable(physicslab
     src/app/WaveTankModule.cpp
     src/app/YoungModule.cpp
     src/app/AcousticsModule.cpp
-    src/app/LorentzModule.cpp)
+    src/app/LorentzModule.cpp
+    src/app/BottleModule.cpp)
 target_link_libraries(physicslab PRIVATE physicslab_core physicslab_render glfw imgui implot)
 target_compile_definitions(physicslab PRIVATE
     PHYSICSLAB_SHADER_DIR="${CMAKE_SOURCE_DIR}/shaders")
