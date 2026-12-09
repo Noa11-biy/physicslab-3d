@@ -4,9 +4,10 @@ import json, os, re, subprocess, sys
 import pymupdf
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-DOCX = os.path.join(HERE, "cours.docx")
-PDF = os.path.join(HERE, "cours.pdf")
-PAGES = os.path.join(HERE, "pages.json")
+SUFFIX = "-ondes" if os.environ.get("COURSE") == "ondes" else ""   # voir courses.js
+DOCX = os.path.join(HERE, "cours" + SUFFIX + ".docx")
+PDF = os.path.join(HERE, "cours" + SUFFIX + ".pdf")
+PAGES = os.path.join(HERE, "pages" + SUFFIX + ".json")
 
 
 def run(cmd):
@@ -31,7 +32,7 @@ def norm(t):
 
 
 def locate():
-    headings = json.load(open(os.path.join(HERE, "headings.json"), encoding="utf-8"))
+    headings = json.load(open(os.path.join(HERE, "headings" + SUFFIX + ".json"), encoding="utf-8"))
     doc = pymupdf.open(PDF)
     big = []     # titres (lignes en grande police) de chaque page
     kind = []    # type de page selon l'en-tête : toc, front, body
@@ -51,7 +52,8 @@ def locate():
             kind.append("other")
     # première page du premier chapitre
     joined = [" ".join(ls) for ls in big]
-    first_chapter = next(i for i, j in enumerate(joined) if "Chapitre 1 · Calculer" in j and kind[i] != "toc" and i > 0)
+    first_title = norm(next(h["text"] for h in headings if h["text"].startswith("Chapitre 1 ")))
+    first_chapter = next(i for i, j in enumerate(joined) if first_title in j and kind[i] != "toc" and i > 0)
     pages = {}
     ptr = 0
     for h in headings:

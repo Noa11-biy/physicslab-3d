@@ -188,14 +188,16 @@ void WaveTankModule::measureAngles() {
         if (e > 0.02 * totalEnergy0_) { haveT_ = true; txA_ = cx; tyA_ = cy; tA_ = t; }
     } else if (haveT_ && t >= tA_ + 1.0) {
         regionStats(kInterfaceX + 0.05, 1e9, e, cx, cy);
-        if (e > 0.02 * totalEnergy0_) { measuredT_ = std::atan2(cy - tyA_, cx - txA_) * 180.0 / kPi; measuredTEnergy_ = e / totalEnergy0_; }
+        // le centre n'est plus fiable quand le paquet entre dans l'éponge (1 m au bord) : l'éponge en mange la queue et le centre dérive (34,1° affichés à t = 14,7 s
+        // pour 18,9° à t = 8,7 s) ; on garde alors la dernière mesure saine
+        if (e > 0.02 * totalEnergy0_ && cx < kWidth - 2.2 && cy > 1.4 && cy < kHeight - 1.4) { measuredT_ = std::atan2(cy - tyA_, cx - txA_) * 180.0 / kPi; measuredTEnergy_ = e / totalEnergy0_; }
     }
     if (!haveR_ && t >= tR) {
         regionStats(-1.0, kInterfaceX - 0.05, e, cx, cy);
         if (e > 0.02 * totalEnergy0_) { haveR_ = true; rxA_ = cx; ryA_ = cy; rA_ = t; }
     } else if (haveR_ && t >= rA_ + 1.0) {
         regionStats(-1.0, kInterfaceX - 0.05, e, cx, cy);
-        if (e > 0.02 * totalEnergy0_) measuredR_ = std::atan2(cy - ryA_, -(cx - rxA_)) * 180.0 / kPi;
+        if (e > 0.02 * totalEnergy0_ && cx > 2.2 && cy > 1.4 && cy < kHeight - 1.4) measuredR_ = std::atan2(cy - ryA_, -(cx - rxA_)) * 180.0 / kPi;
     }
 }
 

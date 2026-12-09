@@ -507,7 +507,7 @@ const char* YoungModule::explanation(Level level) const {
                    "Une fente large laisse passer un faisceau qui s'élargit à peine.\n\n"
                    "Avec deux fentes, chaque fente est une nouvelle source de vagues. En un point de l'écran d'observation, les deux vagues arrivent avec un retard différent : "
                    "si le retard est un nombre entier de périodes, elles s'ajoutent (frange brillante) ; s'il est d'une demi-période en plus, elles s'annulent (frange sombre).\n\n"
-                   "C'est l'expérience que Thomas Young a faite avec de la lumière en 1801 : elle a montré que la lumière est une onde. "
+                   "C'est l'expérience que Thomas Young a faite avec de la lumière au début des années 1800 : elle a montré que la lumière est une onde. "
                    "Essayez de changer la taille des vagues (la longueur d'onde) : des vagues plus longues donnent des franges plus larges.";
         case Level::College:
             return "Longueur d'onde λ (en m), écartement des fentes a, largeur b, distance D à l'écran d'observation. "

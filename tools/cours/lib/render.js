@@ -5,7 +5,7 @@ const D = require("docx");
 const T = require("./theme");
 const { parseTex } = require("./tex");
 
-const IMG_DIR = path.join(__dirname, "..", "img");
+const IMG_DIR = path.join(__dirname, "..", require("../courses").current.img);
 
 // --------------------------------------------------------------------- texte en ligne
 function inline(text, style = {}) {

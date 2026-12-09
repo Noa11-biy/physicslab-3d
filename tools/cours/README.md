@@ -1,6 +1,6 @@
-# Générateur du cours « La mécanique par la simulation »
+# Générateur des cours « La mécanique par la simulation » et « Les ondes par la simulation »
 
-Ces fichiers fabriquent le cours Word (`docs/cours/La-mecanique-par-la-simulation.docx`) et sa version PDF. Le Word livré peut être modifié directement ; ce dossier sert à **régénérer** le cours (corriger un chiffre, ajouter un chapitre ou un exercice) en gardant la même mise en page.
+Ces fichiers fabriquent les cours Word (`docs/cours/La-mecanique-par-la-simulation.docx`, `docs/cours/Les-ondes-par-la-simulation.docx`) et leur version PDF. Le cours est choisi par la variable d'environnement **`COURSE`** (`mecanique` par défaut, ou `ondes`) ; la liste des cours est dans `courses.js`. Les fichiers du cours d'ondes sont `content-ondes/` (texte), `figdata_ondes.cpp` et `figures_ondes.py` (figures dans `img-ondes/`), `exos_check_ondes.py`, `crop_shots_ondes.py` ; les sorties sont `cours-ondes.docx` et `cours-ondes.pdf`. Le Word livré peut être modifié directement ; ce dossier sert à **régénérer** le cours (corriger un chiffre, ajouter un chapitre ou un exercice) en gardant la même mise en page.
 
 ## Contenu
 
@@ -45,3 +45,19 @@ Marqueurs dans le texte : `**gras**`, `//italique//`, `{{code}}`, `[[RRGGBB|text
 - **LibreOffice sert à fabriquer le PDF** et interprète certains mots des formules comme des mots-clés de son propre langage : un indice `lim`, un `max`, un `min` s'affichent mal (un « ¿ » apparaît). Éviter ces mots dans les formules (on note la vitesse limite `v_{∞}`). Une formule qui **commence ou finit par « = »** donne aussi un « ¿ » : mettre le signe égal dans le texte, hors de `$…$`. La flèche de vecteur (caractère combinant) se détache de sa lettre : ne pas l'utiliser.
 - Le repère de la table des matières doit être suivi d'un paragraphe vide : la rupture de section est portée par le dernier paragraphe de la section, et le remplacer fusionnerait les sections.
 - Vérifier le PDF à l'œil (PyMuPDF : `python render.py cours.pdf pg`) et par une recherche de glyphes suspects (« ¿ », U+FFFD) dans le texte extrait.
+
+## Fabriquer le cours d'ondes
+
+```bash
+cd tools/cours
+g++ -std=c++17 -O2 -I ../../include figdata_ondes.cpp ../../build/libphysicslab_core.a -o figdata_ondes && mkdir -p data-ondes && ./figdata_ondes data-ondes   # environ 30 s
+python figures_ondes.py                  # img-ondes/fig_*.png
+python exos_check_ondes.py               # réponses numériques des exercices (imprimées)
+# captures (PowerShell, depuis la racine du dépôt, dans $env:TEMP\physicslab_shots_ondes) :
+#   s12 : niveau 3 sim 12 (-Wait 8) ; s13 : niveau 4 sim 13 (8) ; s14 : niveau 5 sim 14 (10) ; s15 : niveau 4 sim 15 -Clicks "175,493" (-Wait 8, avant 10 s)
+#   s16 : niveau 4 sim 16 (-Wait 24) ; s17 : niveau 4 sim 17 (8) ; s17b : niveau 4 sim 17 -Clicks "175,253" (-Wait 30)
+python crop_shots_ondes.py               # img-ondes/shot_s*.png et cover_scene.png (découpe de s16)
+COURSE=ondes python finalize.py          # cours-ondes.docx + cours-ondes.pdf, table des matières en deux passes
+```
+
+Pièges propres au cours d'ondes : `arcsin` et `arccos` ont été ajoutés aux fonctions reconnues par `lib/tex.js` (sans cela la formule affichait « ar c sin ») ; une formule `$ ... = $` qui finit par « = » donne un « ¿ » dans le PDF (voir plus haut) : le signe égal va hors des dollars ; la capture s15 se prend vers t = 9 s (le paquet d'ondes est dans la cuve) ; l'angle « mesuré » de l'interface d'O3 dérivait quand le paquet entrait dans l'éponge (34,1° à t = 14,7 s), corrigé le 2026-12-09 : la mesure est gelée quand le centre du paquet approche de l'éponge.

@@ -1,10 +1,12 @@
 node_modules/
 img/
+img-ondes/
 data/
+data-ondes/
 pg/
 *.docx
 *.pdf
-pages.json
-headings.json
+pages*.json
+headings*.json
 sheet_*.png
 package-lock.json

@@ -1,9 +1,9 @@
 // Mini-langage de formules (sans antislash) -> composants Math de docx (OMML).
 //   frac{a}{b}  sqrt{a}  sum_{i}^{n}  int  text{texte}  vec{F}  paren{a}   x^2  x_{i}  x_{i}^{2}
-//   cos sin tan ln log exp max min lim (suivis de leur argument) ; toute autre lettre est une variable.
+//   cos sin tan ln log exp arcsin arccos max min lim (suivis de leur argument) ; toute autre lettre est une variable.
 const D = require("docx");
 
-const FUNCS = new Set(["sin", "cos", "tan", "ln", "log", "exp", "sinh", "cosh", "tanh", "max", "min", "lim", "arctan"]);
+const FUNCS = new Set(["sin", "cos", "tan", "ln", "log", "exp", "sinh", "cosh", "tanh", "max", "min", "lim", "arctan", "arcsin", "arccos"]);
 
 function parseTex(src) {
   let i = 0;
