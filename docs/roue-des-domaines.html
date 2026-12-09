@@ -205,9 +205,9 @@ pre.prompt { margin: 0; padding: 0.9rem 1rem; background: var(--bg); border: 1px
 <body>
 <div class="wrap">
   <header class="head">
-    <div class="eyebrow">PhysicsLab 3D · fin du domaine Mécanique</div>
+    <div class="eyebrow">PhysicsLab 3D · fin des domaines Mécanique et Ondes</div>
     <h1>Roue des domaines</h1>
-    <p class="lead">Neuf domaines, dans l'ordre prévu au départ. Clique sur un secteur pour voir ce qu'il demande, ce qui est déjà prêt et comment on vérifie le résultat. Le domaine proposé en premier est <strong>les Ondes</strong>.</p>
+    <p class="lead">Neuf domaines, dans l'ordre prévu au départ. Clique sur un secteur pour voir ce qu'il demande, ce qui est déjà prêt et comment on vérifie le résultat. Deux domaines sont terminés, la Mécanique et les Ondes. Le domaine proposé en premier est <strong>l'Électrodynamique</strong>.</p>
   </header>
 
   <section class="stage" aria-label="Choix du prochain domaine">
@@ -225,7 +225,7 @@ pre.prompt { margin: 0; padding: 0.9rem 1rem; background: var(--bg); border: 1px
 
   <section class="sc" aria-labelledby="sc-h">
     <h2 id="sc-h">Raccourcis qui sortent de l'ordre</h2>
-    <p class="intro">Quatre petits modules déjà à portée de ce qui existe. Chacun peut s'insérer avant le prochain domaine, ou en ouvrir un.</p>
+    <p class="intro">Cinq petits modules déjà à portée de ce qui existe. Chacun peut s'insérer avant le prochain domaine, ou en ouvrir un.</p>
     <div class="cards" id="cards"></div>
   </section>
 
@@ -240,7 +240,7 @@ pre.prompt { margin: 0; padding: 0.9rem 1rem; background: var(--bg); border: 1px
 (function () {
   "use strict";
 
-  var START = "Reprends le projet PhysicsLab 3D dans ce dossier. Lis d'abord `docs/PASSATION.md` en entier (rôle, règles, état, architecture, pièges), puis `README.md`. Vérifie que ça compile et que les tests passent (section 5, y compris `--gpu-test`). La Mécanique est terminée (M0 à M7) ; le devlog (`docs/devlog/`) et le cours (`docs/cours/`) sont dans le dépôt. Présente-moi la feuille de route courte du domaine « %N » (concepts, équations, difficultés, simulations, cas de référence) avant de coder. Réponses courtes, en français.";
+  var START = "Reprends le projet PhysicsLab 3D dans ce dossier. Lis d'abord `docs/PASSATION.md` en entier (rôle, règles, état, architecture, pièges), puis `README.md`. Vérifie que ça compile et que les tests passent (section 5, y compris `--gpu-test`). La Mécanique (M0 à M7, tag `mecanique-1`) et les Ondes (O0 à O5, branche `module/ondes`) sont terminées ; les devlogs (`docs/devlog/`) et les cours (`docs/cours/`) sont dans le dépôt. Vérifie avec `git branch --show-current` si les Ondes sont déjà fusionnées dans `main` (tag `ondes-1`). Présente-moi la feuille de route courte du domaine « %N » (concepts, équations, difficultés, simulations, cas de référence) avant de coder. Réponses courtes, en français.";
 
   /* ---------------------------------------------------------------- données */
   var D = [
@@ -262,35 +262,30 @@ pre.prompt { margin: 0; padding: 0.9rem 1rem; background: var(--bg); border: 1px
         { ok: true, t: "Cours en Word et PDF, 75 pages, 64 exercices corrigés (docs/cours/)" },
         { ok: true, t: "Roue des domaines (cette page)" },
         { ok: true, t: "Prompt de reprise court (docs/PASSATION.md, section 8)" },
-        { ok: false, t: "Merge de module/mecanique dans main, puis tag mecanique-1 : en attente de l'accord de l'utilisateur" }
+        { ok: true, t: "Merge de module/mecanique dans main (--no-ff), puis tag mecanique-1 : faits le 2026-10-09 sur accord de l'utilisateur" }
       ],
       deps: []
     },
     {
-      id: "ondes", h: 172, state: "next", lines: ["Ondes"], name: "Ondes (acoustique, optique)",
-      pitch: "Une perturbation qui se propage : corde, son, lumière. C'est la première simulation de champ sur une grille.",
-      diff: 3, mods: "≈ 6", also: ["Acoustique", "Optique"], deps: ["mecanique"],
-      why: "Passer de quelques corps à un champ continu est le pas le plus naturel après la Mécanique. Une corde est une chaîne de ressorts-masses (M2), et l'équation d'onde se résout avec le schéma saute-mouton, c'est-à-dire le Verlet des orbites. Les grilles et les calculs en pochoir (chaque case lit ses voisines) écrits ici serviront ensuite à l'électromagnétisme, aux fluides et au quantique.",
-      reuse: [
-        "Ressort-masse (M2) : une corde est une chaîne d'oscillateurs couplés, ses modes propres sont ses résonances",
-        "Verlet et RK4 (M1) : le même schéma d'intégration, appliqué à chaque case de la grille",
-        "Compute shaders (M7) : même organisation des noyaux de calcul, avec une grille au lieu de particules",
-        "Panneau d'analyse, étude de convergence, comparaison au cas exact : toute la méthode de validation"
+      id: "ondes", h: 172, state: "done", lines: ["Ondes"], name: "Ondes (acoustique, optique)",
+      pitch: "Six modules, de O0 à O5 : de la bosse sur une grille au tuyau d'orgue calculé en trois dimensions. Une grille de calcul y est apparue pour ce qu'elle est : un milieu, avec sa dispersion, son anisotropie et ses bords imparfaits.",
+      also: ["Acoustique", "Optique"],
+      delivered: [
+        "Socle : FFT, équation d'onde 1D et 2D (saute-mouton), bords fixe, libre et éponge, énergie discrète conservée à l'arrondi (O0)",
+        "Corde vibrante : chaîne de masses, modes propres, harmoniques absents, spectre (O1)",
+        "Dispersion numérique et condition CFL : vitesses de phase et de groupe, anisotropie, instabilité mesurée à six chiffres (O2)",
+        "Cuve à ondes à vitesse variable : Snell-Descartes, Fresnel, réflexion totale, calcul sur GPU vérifié par le CPU (O3)",
+        "Fentes de Young et diffraction : écran, source en ligne, Fraunhofer, Rayleigh-Sommerfeld, phase de la grille (O4)",
+        "Acoustique : tuyau d'orgue axisymétrique et correction d'extrémité (référence corrigée sur alphaXiv : 0,612701 a), effet Doppler et cône de Mach (O5)"
       ],
-      build: [
-        "Champ sur grille 1D et 2D, en double sur CPU et en float sur GPU",
-        "Condition de stabilité CFL et mesure de la dispersion numérique",
-        "Bords absorbants, pour que les ondes ne rebondissent pas sur le cadre",
-        "Dessin d'un champ : surface en relief et carte de couleurs",
-        "Transformée de Fourier rapide (FFT) pour les spectres et les modes"
+      todo: [
+        { ok: true, t: "Devlog complet, un fichier par module (docs/devlog/Ondes.md)" },
+        { ok: true, t: "Cours en Word et PDF, 67 pages, 47 exercices corrigés (docs/cours/)" },
+        { ok: true, t: "Roue des domaines (cette page)" },
+        { ok: true, t: "Prompt de reprise court (docs/PASSATION.md, section 8)" },
+        { ok: false, t: "Merge de module/ondes dans main, puis tag ondes-1 : en attente de l'accord de l'utilisateur (le dépôt est public)" }
       ],
-      sims: [
-        ["Corde vibrante", "fréquences propres f_n = n·c / (2L), solution de d'Alembert"],
-        ["Dispersion numérique", "vitesse de phase de la grille comparée à c ; stabilité tant que c·Δt / Δx ≤ 1 en 1D"],
-        ["Cuve à ondes 2D", "réflexion, réfraction (loi de Snell-Descartes), amplitude d'une onde circulaire en 1/√r"],
-        ["Interférences de Young et diffraction par une fente", "interfrange i = λ·D / a ; premier minimum de la fente à sin θ = λ / a"],
-        ["Tuyau d'orgue et effet Doppler", "tuyau ouvert f_n = n·v / (2L) ; source qui approche f' = f·v / (v − v_s)"]
-      ]
+      deps: ["mecanique"]
     },
     {
       id: "thermo", h: 18, state: "todo", lines: ["Thermo-", "dynamique"], name: "Thermodynamique",
@@ -319,16 +314,19 @@ pre.prompt { margin: 0; padding: 0.9rem 1rem; background: var(--bg); border: 1px
       ]
     },
     {
-      id: "electro", h: 285, state: "todo", lines: ["Électro-", "dynamique"], name: "Électrodynamique",
+      id: "electro", h: 285, state: "next", lines: ["Électro-", "dynamique"], name: "Électrodynamique",
       pitch: "Charges, champs électriques et magnétiques, et la lumière comme onde électromagnétique.",
       diff: 4, mods: "≈ 7", also: ["Magnétisme", "Électronique"], deps: ["mecanique", "ondes"],
-      why: "Deux idées nouvelles seulement : la force de Lorentz sur des particules et les équations de Maxwell sur une grille. Les Ondes ont déjà fourni la grille et l'équation d'onde. La force de Coulomb a la même forme que la gravité : le N-corps GPU se réutilise presque tel quel, avec des charges de signes opposés.",
+      why: "Deux idées nouvelles seulement : la force de Lorentz sur des particules et les équations de Maxwell sur une grille. Les Ondes ont fourni la grille, l'équation d'onde, le calcul sur GPU, les sources, les écrans et les mesures (FFT, détection synchrone). La force de Coulomb a la même forme que la gravité : le N-corps GPU se réutilise presque tel quel, avec des charges de signes opposés. Et l'optique (la lumière qui passe par deux fentes) prolonge directement le chapitre de Young.",
       reuse: [
         "N-corps sur GPU : la force en 1/r² de Coulomb ressemble à celle de la gravité (M4, M7)",
-        "Grille et schéma saute-mouton des Ondes, qui deviennent la méthode FDTD",
+        "Grille, schéma saute-mouton et compute shader des Ondes (O0 à O4), qui deviennent la méthode FDTD",
+        "Écran à fentes, source en ligne, détection synchrone, FFT (O4) : l'optique de Young et la diffraction à retrouver avec de vraies ondes électromagnétiques",
+        "Phase de la grille et formules de dispersion (O2, O4) : savoir ce que la grille ajoute avant de se fier à un résultat",
         "Circuit RLC : même équation que le ressort amorti forcé (M2)"
       ],
       build: [
+        "Frontière parfaitement absorbante (PML) : l'éponge d'O0 réfléchit les grandes longueurs d'onde (mesuré en O0 et O5), ce qui fausserait antennes et diffraction",
         "Intégrateur de Boris, qui garde l'énergie d'une rotation dans un champ magnétique",
         "Résolution de l'équation de Poisson (relaxation, puis multigrille)",
         "Grille de Yee et méthode FDTD pour les équations de Maxwell",
@@ -476,6 +474,7 @@ pre.prompt { margin: 0; padding: 0.9rem 1rem; background: var(--bg); border: 1px
   ];
 
   var SHORT = [
+    { h: 172, f: "Prolonge les Ondes", t: "Frontière absorbante parfaite (PML)", p: "La dette principale du domaine Ondes : l'éponge réfléchit les grandes longueurs d'onde (fondamental d'un tuyau faussé, tuyau à bride non validé). Un module court qui débloque ces deux cas et sert ensuite à l'électromagnétisme." },
     { h: 18, f: "Ouvre la Thermodynamique", t: "Dynamique moléculaire (Lennard-Jones)", p: "Le calcul de forces GPU de M7 et le Verlet de M1 suffisent pour commencer sans attendre : il faut changer la force et ajouter des listes de voisins." },
     { h: 215, f: "Prolonge la Mécanique", t: "Attracteur de Lorenz", p: "Une suite naturelle du pendule double chaotique : trois équations, le RK4 déjà écrit, et un résultat très visuel à mesurer avec l'exposant de Lyapunov." },
     { h: 285, f: "Ouvre l'Électrodynamique", t: "Circuit RLC", p: "Même équation que le ressort amorti forcé de M2 : inductance, résistance et capacité remplacent masse, frottement et raideur. Un module court." },
@@ -708,7 +707,7 @@ pre.prompt { margin: 0; padding: 0.9rem 1rem; background: var(--bg); border: 1px
   }).join("");
 
   /* ---------------------------------------------------------------- départ */
-  var first = "ondes";
+  var first = "electro";
   try {
     var hash = (location.hash || "").replace("#", "");
     if (byId[hash]) first = hash;
