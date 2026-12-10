@@ -19,6 +19,8 @@ public:
     const char* title() const override { return "M4b - Gravitation : problème à N corps"; }
     const char* explanation(Level level) const override;
 
+    Registry* registry() override { return &registry_; }
+
     void reset() override;
     void update(double frameSeconds) override;
 
@@ -32,6 +34,8 @@ public:
     void frameCamera(Camera& camera) const override;
 
 private:
+    void registerQuantities();
+    Registry registry_;
     enum Scenario { kEight = 0, kLagrange, kCluster, kScenarioCount };
 
     struct Run {

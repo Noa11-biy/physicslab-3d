@@ -22,6 +22,8 @@ public:
     const char* title() const override { return "M5a - Frottement sec (Coulomb) sur plan incliné"; }
     const char* explanation(Level level) const override;
 
+    Registry* registry() override { return &registry_; }
+
     void reset() override;
     void update(double frameSeconds) override;
 
@@ -35,6 +37,8 @@ public:
     void frameCamera(Camera& camera) const override;
 
 private:
+    void registerQuantities();
+    Registry registry_;
     struct Run {
         State y;                                    // [s, v]
         std::unique_ptr<InclineRun> event;          // seulement pour le modèle « événement + adhérence »

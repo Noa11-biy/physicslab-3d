@@ -39,6 +39,7 @@ bool isFinite(const State& y) {
 }  // namespace
 
 NBodyModule::NBodyModule() {
+    registerQuantities();
     refSolver_.relTol = twinSolver_.relTol = 1e-13;
     refSolver_.absTol = twinSolver_.absTol = 1e-15;
     selectScenario(kEight);
@@ -580,6 +581,24 @@ void NBodyModule::drawScene(Renderer& renderer, const UiContext& ctx) {
         const float size = (11.0f + 11.0f * static_cast<float>(std::cbrt(problem_.mass[b] / massMax))) * ctx.uiScale;
         renderer.draw(Primitive::Points, {pt(refY_, b, kBodyColors[b % 10])}, size);
     }
+}
+
+void NBodyModule::registerQuantities() {
+    registry_.onChange([this] { reset(); });
+    registry_.number("count", "Scénario", "Nombre de corps (amas)", "", "", &clusterCount_, 3.0, 10.0, Level::College, 0, false, true);
+    registry_.number("mass3", "Scénario", "Masse du corps 3", "", "x", &mass3Factor_, 0.5, 2.0, Level::College, 2, false, true);
+    registry_.number("dt", "Calcul", "Pas de calcul dt", "", "", &dt_, 0.0001, 0.05, Level::College, 4, true, true);
+    registry_.number("duration", "Calcul", "Durée", "", "", &durationSec_, 2.0, 60.0, Level::Lycee, 1, false, true);
+    registry_.number("softening", "Calcul", "Adoucissement ε", "", "", &softening_, 0.005, 0.3, Level::Etudiant, 3, true, true);
+    registry_.number("relTol", "Calcul", "Tolérance relative RK45", "", "", &relTol_, 1e-12, 0.001, Level::Chercheur, -1, true, true);
+    registry_.number("twin", "Calcul", "Écart du jumeau", "", "", &perturbation_, 1e-12, 0.001, Level::Chercheur, -1, true, true);
+    registry_.number("timescale", "Temps", "Vitesse du temps", "", "", &timeScale_, 0.05, 3.0, Level::Interesse, 2, true, false);
+    registry_.addSeries({"min_distance", "Plus petite distance entre deux corps", "", seriesGetter(&minDistance_)});
+    addSolverSeries(registry_, "energy", "Écart d'énergie", "", [this](int k) { return &runs_[k].energy; });
+    addSolverSeries(registry_, "error", "Écart à la référence", "", [this](int k) { return &runs_[k].error; });
+    addSolverSeries(registry_, "angular", "Écart de moment cinétique", "", [this](int k) { return &runs_[k].angular; });
+    registry_.choice("scenario", "Scénario", "Scénario (0 huit, 1 Lagrange, 2 amas)", 2.0, [this] { return static_cast<double>(scenario_); },
+                     [this](double v) { selectScenario(static_cast<Scenario>(static_cast<int>(v))); });
 }
 
 }  // namespace pl

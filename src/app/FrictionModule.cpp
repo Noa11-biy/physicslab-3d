@@ -37,6 +37,7 @@ void arrow(Renderer& renderer, float x, float y, float z, float dx, float dy, co
 }  // namespace
 
 FrictionModule::FrictionModule() {
+    registerQuantities();
     reset();
 }
 
@@ -609,6 +610,30 @@ void FrictionModule::drawScene(Renderer& renderer, const UiContext& ctx) {
         else friction = static_cast<float>(problem_.muKinetic * std::cos(th)) * (ex.v > 0.0 ? -1.0f : 1.0f);
         if (friction != 0.0f) arrow(renderer, c.x, c.y, 0.0f, ux * friction * len, uy * friction * len, kFrictionColor, ctx.uiScale);
     }
+}
+
+void FrictionModule::registerQuantities() {
+    registry_.onChange([this] { reset(); });
+    registry_.number("angle", "Rampe", "Pente θ", "Pente", "deg", &angleDeg_, 0.0, 60.0, Level::Vulgarisation, 1, false, true);
+    registry_.number("mu_s", "Rampe", "Adhérence μs", "Adhérence (au repos)", "", &muStatic_, 0.0, 1.2, Level::Vulgarisation, 2, false, true);
+    registry_.number("mu_d", "Rampe", "Glissement μd", "Glissement", "", &muKinetic_, 0.0, 1.2, Level::Vulgarisation, 2, false, true);
+    registry_.number("launch", "Rampe", "Vitesse de lancement", "", "m/s", &launch_, -8.0, 10.0, Level::Vulgarisation, 1, false, true);
+    registry_.number("drag", "Rampe", "Résistance k", "", "1/s", &drag_, 0.0, 2.0, Level::Etudiant, 2, false, true);
+    registry_.number("dt", "Calcul", "Pas de calcul dt", "", "s", &dt_, 0.001, 0.1, Level::College, 3, true, true);
+    registry_.number("duration", "Calcul", "Durée", "", "s", &durationSec_, 2.0, 15.0, Level::Lycee, 1, false, true);
+    registry_.number("epsilon", "Calcul", "Régularisation ε", "", "m/s", &epsilon_, 0.002, 0.5, Level::Etudiant, 3, true, true);
+    registry_.number("relTol", "Calcul", "Tolérance relative RK45", "", "", &relTol_, 1e-10, 0.001, Level::Chercheur, -1, true, true);
+    registry_.number("timescale", "Temps", "Vitesse du temps", "", "", &timeScale_, 0.05, 2.0, Level::Interesse, 2, true, false);
+    registry_.addSeries({"position_exact", "Position exacte", "m", seriesGetter(&exactPosition_)});
+    registry_.addSeries({"velocity_exact", "Vitesse exacte", "m/s", seriesGetter(&exactVelocity_)});
+    registry_.addSeries({"energy_exact", "Énergie exacte", "J", seriesGetter(&exactEnergy_)});
+    registry_.addSeries({"friction_exact", "Frottement exact", "N", seriesGetter(&exactFriction_)});
+    addSolverSeries(registry_, "position", "Position", "m", [this](int k) { return &runs_[k].position; });
+    addSolverSeries(registry_, "velocity", "Vitesse", "m/s", [this](int k) { return &runs_[k].velocity; });
+    addSolverSeries(registry_, "error", "Écart à l'exacte", "m", [this](int k) { return &runs_[k].error; });
+    addSolverSeries(registry_, "energy", "Énergie", "J", [this](int k) { return &runs_[k].energy; });
+    registry_.choice("model", "Calcul", "Modèle (0 naïf, 1 régularisé, 2 événement)", 2.0, [this] { return static_cast<double>(model_); },
+                     [this](double v) { model_ = static_cast<InclineModel>(static_cast<int>(v)); }, true);
 }
 
 }  // namespace pl

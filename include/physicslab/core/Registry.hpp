@@ -56,6 +56,15 @@ public:
         p.value = v; p.lo = lo; p.hi = hi; p.logScale = logScale; p.resets = resets; p.minLevel = minLevel; p.decimals = decimals;
         addParam(std::move(p));
     }
+    // Choix entier 0..hi (scénario, modèle de calcul…) lu et écrit par fonctions.
+    void choice(std::string id, std::string group, std::string label, double hi, std::function<double()> get, std::function<void(double)> set,
+                bool resets = false) {
+        Param p;
+        p.id = std::move(id); p.group = std::move(group); p.label = std::move(label);
+        p.lo = 0.0; p.hi = hi; p.integer = true; p.decimals = 0; p.resets = resets;
+        p.getter = std::move(get); p.setter = std::move(set);
+        addParam(std::move(p));
+    }
     void addScalar(Scalar s) { scalars_.push_back(std::move(s)); }
     void addSeries(SeriesOut s) { series_.push_back(std::move(s)); }
     void onChange(std::function<void()> f) { onChange_ = std::move(f); }
