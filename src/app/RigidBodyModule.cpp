@@ -126,6 +126,7 @@ const char* const kScenarioNames[3] = {"Solide symétrique libre", "Solide asym�
 }  // namespace
 
 RigidBodyModule::RigidBodyModule() {
+    registerQuantities();
     ref_.relTol = 1e-12;
     ref_.absTol = 1e-14;
     reset();
@@ -803,6 +804,36 @@ void RigidBodyModule::drawScene(Renderer& renderer, const UiContext& ctx) {
         renderer.draw(Primitive::Lines, {vertexAt(toScene({0.0, 0.0, 0.0}), kWColor), vertexAt(toScene(w), kWColor)});
         renderer.draw(Primitive::Points, {vertexAt(toScene(w), kWColor)}, 6.0f * ctx.uiScale);
     }
+}
+
+void RigidBodyModule::registerQuantities() {
+    registry_.onChange([this] { reset(); });
+    registry_.number("shape", "Solide symétrique", "Forme (cigare ↔ disque)", "", "", &shapeRatio_, 0.2, 1.95, Level::Interesse, 2, false, true);
+    registry_.number("spin", "Solide symétrique", "Spin ω3", "Rotation sur lui-même", "rad/s", &spin_, 0.5, 6.0, Level::Vulgarisation, 2, false, true);
+    registry_.number("wobble", "Solide symétrique", "Écart de l'axe", "Lancer de travers", "rad/s", &wobble_, 0.0, 2.0, Level::Vulgarisation, 2, false, true);
+    registry_.number("perturb", "Solide asymétrique", "Perturbation", "Petit écart au départ", "rad/s", &perturb_, 0.001, 0.5, Level::Vulgarisation, 3, true, true);
+    registry_.number("sleep_factor", "Toupie", "Spin / spin critique", "Vitesse de rotation", "", &sleepFactor_, 0.3, 2.0, Level::Vulgarisation, 2, false, true);
+    registry_.number("top_spin", "Toupie", "Spin ω3", "Vitesse de rotation", "rad/s", &topSpin_, 6.0, 40.0, Level::Vulgarisation, 1, false, true);
+    registry_.number("top_tilt", "Toupie", "Inclinaison θ", "Inclinaison", "rad", &topTilt_, 0.2, 1.4, Level::Vulgarisation, 2, false, true);
+    registry_.number("dt", "Calcul", "Pas de calcul dt", "", "s", &dt_, 0.001, 0.1, Level::College, 3, true, true);
+    registry_.number("timescale", "Temps", "Vitesse du temps", "", "", &timeScale_, 0.05, 4.0, Level::Interesse, 2, true, false);
+    registry_.addSeries({"theta_exact", "Inclinaison de la toupie (référence)", "deg", seriesGetter(&refTheta_)});
+    registry_.addSeries({"cos_exact", "cos θ (référence)", "", seriesGetter(&refCos_)});
+    registry_.choice("scenario", "Scénario", "Scénario (0 symétrique, 1 asymétrique, 2 toupie)", 2.0, [this] { return static_cast<double>(scenario_); },
+                     [this](double v) { scenario_ = static_cast<Scenario>(static_cast<int>(v)); }, true);
+    registry_.choice("axis", "Solide asymétrique", "Axe (0 long, 1 milieu, 2 court)", 2.0, [this] { return static_cast<double>(axis_); },
+                     [this](double v) { axis_ = static_cast<int>(v); }, true);
+    registry_.choice("top_mode", "Toupie", "Mode (0 lente, 1 rapide, 2 nutation, 3 endormie)", 3.0, [this] { return static_cast<double>(topMode_); },
+                     [this](double v) { topMode_ = static_cast<TopMode>(static_cast<int>(v)); }, true);
+    static const char* const kMethods[kMethodCount] = {"euler", "rk4", "rk4_raw", "lie", "splitting"};
+    for (int m = 0; m < kMethodCount; ++m) {
+        const std::string s = kMethods[m];
+        registry_.addSeries({"error_" + s, "Écart à la référence (" + s + ")", "", seriesGetter(&runs_[m].error)});
+        registry_.addSeries({"energy_" + s, "Énergie (" + s + ")", "", seriesGetter(&runs_[m].energy)});
+        registry_.addSeries({"momentum_" + s, "Dérive du moment cinétique (" + s + ")", "", seriesGetter(&runs_[m].momentum)});
+        registry_.addSeries({"norm_" + s, "Norme du quaternion (" + s + ")", "", seriesGetter(&runs_[m].norm)});
+    }
+    for (int k = 0; k < 3; ++k) registry_.addSeries({"w" + std::to_string(k + 1) + "_exact", "ω" + std::to_string(k + 1) + " exacte", "rad/s", seriesGetter(&refW_[k])});
 }
 
 }  // namespace pl

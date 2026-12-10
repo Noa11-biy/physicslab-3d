@@ -42,6 +42,7 @@ std::string velocityText(const std::vector<double>& v, double scale) {
 }  // namespace
 
 CradleModule::CradleModule() {
+    registerQuantities();
     ref_.relTol = 1e-12;
     ref_.absTol = 1e-14;
     reset();
@@ -605,6 +606,36 @@ void CradleModule::drawScene(Renderer& renderer, const UiContext& ctx) {
         }
         renderer.draw(Primitive::Points, centers, 6.0f * ctx.uiScale);
     }
+}
+
+void CradleModule::registerQuantities() {
+    registry_.onChange([this] { reset(); });
+    registry_.number("e", "Impulsions", "Restitution e", "Rebond (mou ↔ vif)", "", &restitution_, 0.0, 1.0, Level::Interesse, 2, false, true);
+    registry_.number("stiffness", "Hertz", "Dureté k des billes", "", "", &stiffness_, 100.0, 1000000.0, Level::Lycee, -1, true, true);
+    registry_.number("gap", "Hertz", "Distance avant le choc", "", "", &gap_, 0.0, 3.0, Level::Lycee, 2, false, true);
+    registry_.number("speed", "Hertz", "Vitesse de lancement", "", "", &speed_, 0.2, 3.0, Level::Lycee, 2, true, true);
+    registry_.number("alpha", "Hertz", "Amortissement α (Hertz)", "", "", &damping_, 0.0, 0.3, Level::Lycee, 3, false, true);
+    registry_.number("steps", "Calcul", "Pas par contact", "", "", &stepsPerContact_, 10.0, 400.0, Level::Etudiant, 0, true, true);
+    registry_.number("relTol", "Calcul", "Tolérance relative RK45", "", "", &relTol_, 1e-10, 0.001, Level::Chercheur, -1, true, true);
+    registry_.number("timescale", "Temps", "Vitesse du temps", "", "", &timeScale_, 0.05, 2.0, Level::Interesse, 2, true, false);
+    registry_.addSeries({"kinetic", "Énergie cinétique", "", seriesGetter(&kinetic_)});
+    registry_.addSeries({"potential", "Énergie potentielle (contacts)", "", seriesGetter(&potential_)});
+    registry_.addSeries({"total", "Énergie totale", "", seriesGetter(&total_)});
+    registry_.addSeries({"error", "Écart aux impulsions", "", seriesGetter(&error_)});
+    registry_.choice("balls", "Billes", "Nombre de billes", static_cast<double>(kMaxBalls), [this] { return static_cast<double>(balls_); },
+                     [this](double v) { balls_ = std::max(3, static_cast<int>(v)); launched_ = std::min(launched_, balls_ - 1); }, true);
+    registry_.choice("launched", "Billes", "Billes lancées", static_cast<double>(kMaxBalls - 1), [this] { return static_cast<double>(launched_); },
+                     [this](double v) { launched_ = std::clamp(static_cast<int>(v), 1, balls_ - 1); }, true);
+    registry_.choice("display", "Modèle", "Affichage (0 les deux, 1 Hertz, 2 impulsions)", 2.0, [this] { return static_cast<double>(display_); },
+                     [this](double v) { display_ = static_cast<Display>(static_cast<int>(v)); });
+    registry_.choice("scheme", "Calcul", "Schéma (0 Euler, 1 symplectique, 2 Verlet, 3 RK4, 4 RK45)", 4.0, [this] { return static_cast<double>(solverIndex_); },
+                     [this](double v) { solverIndex_ = static_cast<int>(v); }, true);
+    for (int k = 0; k < kMaxBalls; ++k) {
+        registry_.addSeries({"v" + std::to_string(k + 1), "Vitesse de la bille " + std::to_string(k + 1) + " (Hertz)", "m/s", seriesGetter(&vel_[k])});
+        registry_.addSeries({"v_impulse" + std::to_string(k + 1), "Vitesse de la bille " + std::to_string(k + 1) + " (impulsions)", "m/s", seriesGetter(&impVel_[k])});
+    }
+    for (int k = 0; k < kMaxBalls - 1; ++k)
+        registry_.addSeries({"force" + std::to_string(k + 1), "Force entre les billes " + std::to_string(k + 1) + " et " + std::to_string(k + 2), "N", seriesGetter(&force_[k])});
 }
 
 }  // namespace pl

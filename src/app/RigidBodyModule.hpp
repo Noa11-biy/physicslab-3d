@@ -21,6 +21,8 @@ public:
     const char* title() const override { return "M6 - Corps rigide"; }
     const char* explanation(Level level) const override;
 
+    Registry* registry() override { return &registry_; }
+
     void reset() override;
     void update(double frameSeconds) override;
 
@@ -34,6 +36,8 @@ public:
     void frameCamera(Camera& camera) const override;
 
 private:
+    void registerQuantities();
+    Registry registry_;
     enum Scenario { kSymmetric = 0, kAsymmetric, kTop };
     enum TopMode { kSteadySlow = 0, kSteadyFast, kNutation, kSleeping };
     enum Method { kEuler = 0, kRK4, kRK4Raw, kLie, kSplitting, kMethodCount };

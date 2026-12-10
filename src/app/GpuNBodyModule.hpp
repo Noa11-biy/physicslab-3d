@@ -22,6 +22,8 @@ public:
     const char* title() const override { return "M7 - Gravitation : N corps sur carte graphique"; }
     const char* explanation(Level level) const override;
 
+    Registry* registry() override { return &registry_; }
+
     void reset() override;
     void update(double frameSeconds) override;
 
@@ -35,6 +37,8 @@ public:
     void frameCamera(Camera& camera) const override;
 
 private:
+    void registerQuantities();
+    Registry registry_;
     enum Scenario { kCluster = 0, kCollision };
     enum Backend { kGpu = 0, kCpu, kBoth };
 

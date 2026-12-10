@@ -52,6 +52,7 @@ void GpuNBodyModule::Track::clear() {
 }
 
 GpuNBodyModule::GpuNBodyModule(std::string shaderDir) : shaderDir_(std::move(shaderDir)) {
+    registerQuantities();
     gpuOk_ = gpu_.init(shaderDir_);
     if (!gpuOk_) backend_ = kCpu;
     lastCpuEnergy_ = lastValidation_ = Clock::now();
@@ -667,6 +668,19 @@ void GpuNBodyModule::drawScene(Renderer& renderer, const UiContext& ctx) {
     if (t.diverged) return;
     for (int i = 0; i < n; ++i) stars.push_back(starVertex(t.y, i, nullptr, speedScale));
     renderer.draw(Primitive::Points, stars, size);
+}
+
+void GpuNBodyModule::registerQuantities() {
+    registry_.onChange([this] { reset(); });
+    registry_.number("bodies", "Amas", "Nombre d'étoiles", "", "", &bodies_, 100.0, 16000.0, Level::Vulgarisation, 0, true, true);
+    registry_.number("dt", "Calcul", "Pas de calcul dt", "", "", &dt_, 0.0005, 0.02, Level::College, 4, true, true);
+    registry_.number("softening", "Calcul", "Adoucissement ε", "", "", &softening_, 0.01, 0.3, Level::Etudiant, 3, true, true);
+    registry_.number("timescale", "Temps", "Vitesse du temps", "", "", &timeScale_, 0.1, 20.0, Level::Vulgarisation, 2, true, false);
+    registry_.addSeries({"gap", "Distance GPU - CPU (espace des phases)", "", seriesGetter(&gap_)});
+    registry_.choice("scenario", "Amas", "Scénario (0 un amas, 1 collision)", 1.0, [this] { return static_cast<double>(scenario_); },
+                     [this](double v) { scenario_ = static_cast<Scenario>(static_cast<int>(v)); }, true);
+    registry_.choice("backend", "Calcul", "Calcul (0 GPU, 1 CPU, 2 les deux)", 2.0, [this] { return static_cast<double>(backend_); },
+                     [this](double v) { backend_ = static_cast<Backend>(static_cast<int>(v)); }, true);
 }
 
 }  // namespace pl
