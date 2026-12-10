@@ -4,6 +4,7 @@
 
 #include "physicslab/core/Level.hpp"
 #include "physicslab/core/Registry.hpp"
+#include "physicslab/core/Scene.hpp"
 #include "physicslab/render/Camera.hpp"
 #include "physicslab/render/Renderer.hpp"
 
@@ -24,6 +25,9 @@ public:
 
     // Grandeurs réglables et mesurables (V0 de l'éditeur) ; nullptr tant que le module n'est pas migré.
     virtual Registry* registry() { return nullptr; }
+    // V3 : modules dont l'utilisateur édite les particules (éditeur de scène) ; nullptr pour les autres.
+    virtual Scene* scene() { return nullptr; }
+    virtual void sceneEdited() {}   // à appeler après une modification de *scene() faite hors du module (ouverture d'un projet)
 
     virtual void reset() = 0;
     virtual void update(double frameSeconds) = 0;         // avance la simulation de la durée d'une image

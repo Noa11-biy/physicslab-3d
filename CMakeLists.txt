@@ -38,6 +38,7 @@ add_library(physicslab_core STATIC
     src/mechanics/DoublePendulum.cpp
     src/mechanics/Kepler.cpp
     src/mechanics/NBody.cpp
+    src/mechanics/SceneSystem.cpp
     src/mechanics/Friction.cpp
     src/mechanics/Collision.cpp
     src/mechanics/Bounce.cpp
@@ -84,6 +85,7 @@ add_executable(physicslab
     src/app/UiCommon.cpp
     src/app/EditorPanels.cpp
     src/app/ProjectRunner.cpp
+    src/app/SceneModule.cpp
     src/app/GpuTest.cpp
     src/app/GpuNBodyModule.cpp
     src/app/ProjectileModule.cpp
@@ -174,11 +176,18 @@ if(PHYSICSLAB_BUILD_TESTS)
     target_link_libraries(test_project PRIVATE physicslab_core)
     physicslab_warnings(test_project)
     add_test(NAME project COMMAND test_project)
+
+    add_executable(test_scene tests/test_scene.cpp)
+    target_link_libraries(test_scene PRIVATE physicslab_core)
+    physicslab_warnings(test_scene)
+    add_test(NAME scene COMMAND test_scene)
     add_test(NAME run_rlc COMMAND physicslab --run ${CMAKE_SOURCE_DIR}/tests/projects/rlc_libre.json --export ${CMAKE_BINARY_DIR}/run_rlc)
     add_test(NAME run_dipole COMMAND physicslab --run ${CMAKE_SOURCE_DIR}/tests/projects/dipole.json --export ${CMAKE_BINARY_DIR}/run_dipole)
     set_tests_properties(run_dipole PROPERTIES PASS_REGULAR_EXPRESSION "1 courbe\\(s\\), 1 mesure\\(s\\), 0 tableau")
     add_test(NAME run_ordre COMMAND physicslab --run ${CMAKE_SOURCE_DIR}/tests/projects/oscillateur_ordre.json --export ${CMAKE_BINARY_DIR}/run_ordre)
     set_tests_properties(run_ordre PROPERTIES PASS_REGULAR_EXPRESSION "3 mesure\\(s\\), 2 tableau")
+    add_test(NAME run_huit COMMAND physicslab --run ${CMAKE_SOURCE_DIR}/tests/projects/scene_huit.json --export ${CMAKE_BINARY_DIR}/run_huit)
+    set_tests_properties(run_huit PROPERTIES PASS_REGULAR_EXPRESSION "5 mesure\\(s\\), 1 tableau")
     set_tests_properties(run_rlc PROPERTIES PASS_REGULAR_EXPRESSION "2 courbe\\(s\\), 5 mesure\\(s\\), 0 tableau")
 
     # Test GPU (M7) : exige un pilote OpenGL 4.5 avec compute shaders, donc désactivé par défaut (machines sans écran, intégration continue).

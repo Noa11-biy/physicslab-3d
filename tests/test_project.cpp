@@ -27,7 +27,7 @@ int main() {
     CHECK(p.sim == 24 && p.level == 0 && p.frames == 600 && p.params.size() == 2 && p.params[1].second == 10.5 && p.series[0] == "vC");
     Project bad;
     CHECK(!parseProject("{\"params\": {}}", bad, err));                          // sim manque
-    CHECK(!parseProject("{\"sim\": 26}", bad, err));
+    CHECK(!parseProject("{\"sim\": 27}", bad, err));
     CHECK(!parseProject("{\"sim\": 2, \"level\": 9}", bad, err));
     CHECK(!parseProject("{\"sim\": 2, \"frames\": 0}", bad, err));
     CHECK(!parseProject("{\"sim\": 2, \"params\": {\"R\": \"a\"}}", bad, err));

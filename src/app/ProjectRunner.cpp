@@ -35,6 +35,15 @@ int runProjectFile(const std::string& projectPath, const std::string& outDir) {
         std::fprintf(stderr, "La simulation %d n'a pas encore de registre de grandeurs (migrée plus tard, étape V6).\n", project.sim);
         return 2;
     }
+    if (project.hasScene) {
+        Scene* scene = module->scene();
+        if (!scene) {
+            std::fprintf(stderr, "La simulation %d n'a pas de scène de particules.\n", project.sim);
+            return 2;
+        }
+        scene->particles = project.scene.particles;
+        module->sceneEdited();
+    }
     const std::vector<std::string> unknown = applyParams(*registry, project);
     if (!unknown.empty()) {
         for (const std::string& id : unknown) std::fprintf(stderr, "Paramètre inconnu : %s\n", id.c_str());

@@ -23,6 +23,7 @@
 #include "DispersionModule.hpp"
 #include "EditorPanels.hpp"
 #include "ModuleFactory.hpp"
+#include "SceneModule.hpp"
 #include "physicslab/core/Project.hpp"
 #include "DoublePendulumModule.hpp"
 #include "KeplerModule.hpp"
@@ -234,6 +235,10 @@ void App::saveProject(const std::string& path) {
     p.sim = active_ + 1;
     p.level = static_cast<int>(level_) + 1;
     p.params = currentParams(*reg);
+    if (Scene* sc = modules_[active_]->scene()) {
+        p.hasScene = true;
+        p.scene = *sc;
+    }
     std::ofstream f(path, std::ios::binary);
     if (!f) { projectStatus_ = "Impossible d'écrire " + path; return; }
     f << projectToJson(p);
@@ -252,6 +257,12 @@ void App::openProject(const std::string& path) {
     if (p.level) level_ = static_cast<Level>(p.level - 1);
     Registry* reg = modules_[active_]->registry();
     if (!reg) { projectStatus_ = "Cette simulation n'a pas encore de registre."; return; }
+    if (p.hasScene) {
+        if (Scene* sc = modules_[active_]->scene()) {
+            sc->particles = p.scene.particles;
+            modules_[active_]->sceneEdited();
+        }
+    }
     const std::vector<std::string> unknown = applyParams(*reg, p);
     projectStatus_ = unknown.empty() ? "Ouvert : " + path : "Ouvert, paramètre inconnu : " + unknown[0];
 }
@@ -490,6 +501,7 @@ std::unique_ptr<SimulationModule> makeModule(int sim) {
         case 23: return std::make_unique<FdtdModule>();
         case 24: return std::make_unique<RlcModule>();
         case 25: return std::make_unique<DipoleModule>();
+        case 26: return std::make_unique<SceneModule>();
         default: return nullptr;
     }
 }
