@@ -20,6 +20,8 @@ public:
     const char* title() const override { return "E1 - Bouteille magnétique : miroir, moment magnétique, cône de perte"; }
     const char* explanation(Level level) const override;
 
+    Registry* registry() override { return &registry_; }
+
     void reset() override;
     void update(double frameSeconds) override;
 
@@ -31,6 +33,8 @@ public:
     void frameCamera(Camera& camera) const override;
 
 private:
+    void registerQuantities();
+    Registry registry_;
     struct Tracer {
         electro::Particle p;
         bool lost = false;

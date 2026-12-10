@@ -31,7 +31,8 @@ const float* PoissonModule::methodColor(int m) {
     return m == 0 ? kJacobiColor : m == 1 ? kGsColor : m == 2 ? kSorColor : kMgColor;
 }
 
-PoissonModule::PoissonModule() { reset(); }
+PoissonModule::PoissonModule() {
+    registerQuantities(); reset(); }
 
 const char* PoissonModule::explanation(Level level) const {
     switch (level) {
@@ -306,6 +307,20 @@ void PoissonModule::drawScene(Renderer& renderer, const UiContext&) {
         dots.push_back({x, 0.05f, z, col[0], col[1], col[2]});
     }
     renderer.draw(Primitive::Points, dots, preset_ == 2 ? 3.0f : 10.0f);
+}
+
+void PoissonModule::registerQuantities() {
+    registry_.onChange([this] { reset(); });
+    registry_.number("charge", "Charges", "Charge (nC/m ou nC/m²)", "Charge", "", &lambdaNano_, 0.1, 5.0, Level::Vulgarisation, 2, false, true);
+    registry_.number("sweeps", "Calcul", "Itérations par image", "Vitesse", "", &sweepsPerFrame_, 1.0, 200.0, Level::Vulgarisation, 0, true, false);
+    registry_.addSeries({"residual", "Résidu relatif", "", seriesGetter(&residualSeries_)});
+    registry_.addSeries({"error", "Écart au potentiel convergé", "", seriesGetter(&errorSeries_)});
+    registry_.choice("preset", "Charges", "Charges (0 fil, 1 dipôle, 2 condensateur, 3 quadrupôle)", 3.0, [this] { return static_cast<double>(preset_); },
+                     [this](double v) { preset_ = static_cast<int>(v); }, true, 0, Level::Vulgarisation);
+    registry_.choice("grid", "Calcul", "Grille (0 31, 1 63, 2 127)", 2.0, [this] { return static_cast<double>(gridIndex_); },
+                     [this](double v) { gridIndex_ = static_cast<int>(v); }, true, 0, Level::Vulgarisation);
+    registry_.choice("method", "Calcul", "Méthode (0 Jacobi, 1 Gauss-Seidel, 2 SOR, 3 multigrille)", 3.0, [this] { return static_cast<double>(method_); },
+                     [this](double v) { method_ = static_cast<int>(v); }, true, 0, Level::College);
 }
 
 }  // namespace pl

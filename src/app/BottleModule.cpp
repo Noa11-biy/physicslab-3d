@@ -21,7 +21,8 @@ constexpr float kHalfLengthScene = 10.0f;     // demi-longueur de la bouteille d
 
 }  // namespace
 
-BottleModule::BottleModule() { reset(); }
+BottleModule::BottleModule() {
+    registerQuantities(); reset(); }
 
 const char* BottleModule::explanation(Level level) const {
     switch (level) {
@@ -332,6 +333,25 @@ void BottleModule::drawScene(Renderer& renderer, const UiContext&) {
     if (trail_.size() > 1) renderer.draw(Primitive::LineStrip, trail_);
     std::vector<Vertex> head{toScene(tracked_.p.x, kTrackedColor)};
     renderer.draw(Primitive::Points, head, 9.0f);
+}
+
+void BottleModule::registerQuantities() {
+    registry_.onChange([this] { reset(); });
+    registry_.number("R", "Bouteille", "Rapport de miroir R", "Force des miroirs", "", &mirrorRatio_, 1.2, 8.0, Level::Vulgarisation, 2, false, true);
+    registry_.number("B0", "Bouteille", "Champ central B0", "Champ central", "T", &B0_, 0.01, 1.0, Level::Interesse, 3, true, true);
+    registry_.number("L", "Bouteille", "Demi-longueur L", "", "m", &length_, 1.0, 20.0, Level::College, 1, false, true);
+    registry_.number("speed", "Particules", "Vitesse", "", "km/s", &speedKms_, 50.0, 20000.0, Level::Interesse, 0, true, true);
+    registry_.number("tracked", "Particules", "Angle v-B suivi", "Inclinaison de la particule suivie", "deg", &trackedDeg_, 10.0, 90.0, Level::Interesse, 0, false, true);
+    registry_.number("play", "Calcul", "Lecture", "", "pas/image", &stepsPerFrame_, 5.0, 400.0, Level::Vulgarisation, 0, true, false);
+    registry_.addScalar({"lost_count", "Particules perdues", "", [this] { return static_cast<double>(lostCount_); }});
+    registry_.addSeries({"z", "Position de la particule suivie", "", seriesGetter(&zSeries_)});
+    registry_.addSeries({"mu", "Moment magnétique (écart relatif)", "", seriesGetter(&muSeries_)});
+    registry_.addSeries({"lost", "Fraction perdue", "", seriesGetter(&lostSeries_)});
+    registry_.addSeries({"lost_theory", "Fraction perdue (théorie)", "", seriesGetter(&theorySeries_)});
+    registry_.choice("species", "Particules", "Particule (0 proton, 1 électron)", 1.0, [this] { return static_cast<double>(species_); },
+                     [this](double v) { species_ = static_cast<int>(v); }, true, 0, Level::Interesse);
+    registry_.choice("count", "Particules", "Nombre de particules", 400.0, [this] { return static_cast<double>(count_); },
+                     [this](double v) { count_ = static_cast<int>(v); }, true, 20, Level::Interesse);
 }
 
 }  // namespace pl

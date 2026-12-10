@@ -20,6 +20,8 @@ public:
     const char* title() const override { return "E0 - Particule chargée : champ magnétique et méthode de Boris"; }
     const char* explanation(Level level) const override;
 
+    Registry* registry() override { return &registry_; }
+
     void reset() override;
     void update(double frameSeconds) override;
 
@@ -31,6 +33,8 @@ public:
     void frameCamera(Camera& camera) const override;
 
 private:
+    void registerQuantities();
+    Registry registry_;
     enum Method { kEuler = 0, kRK4, kBoris, kMethodCount };
     struct Run {
         State y;                       // [x | v] en mètres et m/s
