@@ -32,6 +32,7 @@ void addSegment(std::vector<Vertex>& v, float x0, float y0, float z0, float x1, 
 }  // namespace
 
 YoungModule::YoungModule(std::string shaderDir) : shaderDir_(std::move(shaderDir)) {
+    registerQuantities();
     gpuOk_ = gpu_.init(shaderDir_);
     if (!gpuOk_) backend_ = kCpu;
     reset();
@@ -539,6 +540,22 @@ const char* YoungModule::explanation(Level level) const {
                    "Nombre de Fresnel F = b² / (λ D) : F << 1 Fraunhofer, F ~ 1 Fresnel (la tache change de forme avec D). Pour N fentes, la FFT de l'ouverture (courbe blanche) retrouve la formule sinc² × réseau à 8e-4 près.";
     }
     return "";
+}
+
+void YoungModule::registerQuantities() {
+    registry_.onChange([this] { reset(); });
+    registry_.number("width", "Écran", "Largeur b", "Largeur des fentes", "m", &width_, 0.5, 4.0, Level::Interesse, 1, false, true);
+    registry_.number("pitch", "Écran", "Écartement a", "Écartement", "m", &pitch_, 1.5, 8.0, Level::Vulgarisation, 1, false, true);
+    registry_.number("timescale", "Temps", "Vitesse du temps", "", "", &timeScale_, 0.05, 8.0, Level::Interesse, 2, true, false);
+    registry_.addScalar({"t", "Temps", "s", [this] { return timeNow(); }});
+    registry_.addScalar({"lambda_now", "Longueur d'onde", "m", [this] { return lambda(); }});
+    registry_.addScalar({"fringe", "Interfrange mesuré", "m", [this] { return measuredFringe_; }});
+    registry_.choice("slits", "Écran", "Nombre de fentes", 5.0, [this] { return static_cast<double>(slits_); },
+                     [this](double v) { slits_ = static_cast<int>(v); }, true, 1, Level::Vulgarisation);
+    registry_.choice("lambda", "Source", "Longueur d'onde λ", 2.0, [this] { return lambda(); }, [this](double v) { quarter_ = std::max(1, static_cast<int>(std::lround(v * 4.0))); },
+                     true, 0.75, Level::Vulgarisation, false, 2);
+    registry_.choice("backend", "Calcul", "Calcul (0 CPU, 1 GPU, 2 les deux)", 2.0, [this] { return static_cast<double>(backend_); },
+                     [this](double v) { backend_ = static_cast<int>(v); }, true, 0, Level::College);
 }
 
 }  // namespace pl

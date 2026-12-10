@@ -42,6 +42,7 @@ double fresnelReflected(double theta1, double c1, double c2, bool& total) {
 }  // namespace
 
 WaveTankModule::WaveTankModule(std::string shaderDir) : shaderDir_(std::move(shaderDir)) {
+    registerQuantities();
     gpuOk_ = gpu_.init(shaderDir_);
     reset();
 }
@@ -582,6 +583,27 @@ const char* WaveTankModule::explanation(Level level) const {
                    "Interface d'une case : c²_face = moyenne arithmétique des c² voisins ; une lentille circulaire est un escalier de cases (rugosité de l'ordre de dx).";
     }
     return "";
+}
+
+void WaveTankModule::registerQuantities() {
+    registry_.onChange([this] { reset(); });
+    registry_.number("freq", "Source", "Fréquence f", "Rythme de la source", "Hz", &freq_, 0.8, 4.0, Level::Vulgarisation, 2, true, true);
+    registry_.number("ratio", "Milieu", "Vitesse lente / rapide", "Profondeur de la zone", "", &ratio_, 0.35, 1.0, Level::Vulgarisation, 2, false, true);
+    registry_.number("angle", "Source", "Angle d'incidence θ1", "Inclinaison", "deg", &angleDeg_, 0.0, 55.0, Level::Vulgarisation, 0, false, true);
+    registry_.number("timescale", "Temps", "Vitesse du temps", "", "", &timeScale_, 0.05, 4.0, Level::Interesse, 2, true, false);
+    registry_.addScalar({"t", "Temps", "s", [this] { return timeNow(); }});
+    registry_.addSeries({"left_energy", "Énergie à gauche", "", seriesGetter(&leftEnergy_)});
+    registry_.addSeries({"right_energy", "Énergie à droite", "", seriesGetter(&rightEnergy_)});
+    registry_.choice("medium", "Milieu", "Milieu (0 uniforme, 1 interface, 2 lentille)", 2.0, [this] { return static_cast<double>(medium_); },
+                     [this](double v) { medium_ = static_cast<int>(v); }, true, 0, Level::Vulgarisation);
+    registry_.choice("source", "Source", "Source (0 goutte, 1 train d'ondes)", 1.0, [this] { return static_cast<double>(source_); },
+                     [this](double v) { source_ = static_cast<int>(v); }, true, 0, Level::Vulgarisation);
+    registry_.choice("swap", "Milieu", "Zone lente à gauche", 1.0, [this] { return static_cast<double>(swapMedia_); },
+                     [this](double v) { swapMedia_ = static_cast<int>(v); }, true, 0, Level::Lycee);
+    registry_.choice("ppw", "Calcul", "Finesse (cases / 0,5 m)", 40.0, [this] { return static_cast<double>(ppw_); },
+                     [this](double v) { ppw_ = static_cast<int>(v); }, true, 8, Level::College);
+    registry_.choice("backend", "Calcul", "Calcul (0 CPU, 1 GPU, 2 les deux)", 2.0, [this] { return static_cast<double>(backend_); },
+                     [this](double v) { backend_ = static_cast<int>(v); }, true, 0, Level::College);
 }
 
 }  // namespace pl

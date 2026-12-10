@@ -41,6 +41,7 @@ void addCircle(std::vector<Vertex>& v, float cx, float cz, float r, const float*
 }  // namespace
 
 AcousticsModule::AcousticsModule(std::string shaderDir) : shaderDir_(std::move(shaderDir)) {
+    registerQuantities();
     gpuOk_ = gpu_.init(shaderDir_);
     reset();
 }
@@ -589,6 +590,24 @@ const char* AcousticsModule::explanation(Level level) const {
                    "(le continu se trompe de 3e-4), devant à 7,5e-4 ; à v = 0,6 c le continu se trompe de 2,9 %. Une source ponctuelle 2D laisse un sillage (la fonction de Green 2D a une queue) : derrière, la lecture n'est bonne qu'au pourcent.";
     }
     return "";
+}
+
+void AcousticsModule::registerQuantities() {
+    registry_.onChange([this] { reset(); });
+    registry_.number("length", "Tuyau", "Longueur L", "Longueur", "m", &length_, 0.15, 0.6, Level::Interesse, 2, false, true);
+    registry_.number("radius", "Tuyau", "Rayon a", "", "m", &radius_, 0.01, 0.05, Level::College, 3, false, true);
+    registry_.number("speed", "Doppler", "Vitesse de la source v / c", "Vitesse de la source", "", &speed_, 0.0, 1.6, Level::Vulgarisation, 2, false, true);
+    registry_.number("timescale", "Temps", "Vitesse du temps", "", "", &timeScale_, 0.05, 8.0, Level::Interesse, 2, true, false);
+    registry_.addScalar({"f_ahead", "Fréquence devant la source", "Hz", [this] { return fAhead_; }});
+    registry_.addScalar({"f_behind", "Fréquence derrière la source", "Hz", [this] { return fBehind_; }});
+    registry_.choice("mode", "Scénario", "Scénario (0 tuyau, 1 Doppler)", 1.0, [this] { return static_cast<double>(mode_); },
+                     [this](double v) { mode_ = static_cast<int>(v); }, true, 0, Level::Vulgarisation);
+    registry_.choice("closed", "Tuyau", "Bouché d'un côté", 1.0, [this] { return static_cast<double>(closed_); },
+                     [this](double v) { closed_ = static_cast<int>(v); }, true, 0, Level::Vulgarisation);
+    registry_.choice("flanged", "Tuyau", "Bride", 1.0, [this] { return static_cast<double>(flanged_); },
+                     [this](double v) { flanged_ = static_cast<int>(v); }, true, 0, Level::Lycee);
+    registry_.choice("backend", "Calcul", "Calcul (0 CPU, 1 GPU, 2 les deux)", 2.0, [this] { return static_cast<double>(backend_); },
+                     [this](double v) { backend_ = static_cast<int>(v); }, true, 0, Level::College);
 }
 
 }  // namespace pl
