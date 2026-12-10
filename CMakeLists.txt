@@ -83,6 +83,7 @@ add_executable(physicslab
     src/app/Application.cpp
     src/app/UiCommon.cpp
     src/app/EditorPanels.cpp
+    src/app/ProjectRunner.cpp
     src/app/GpuTest.cpp
     src/app/GpuNBodyModule.cpp
     src/app/ProjectileModule.cpp
@@ -168,6 +169,13 @@ if(PHYSICSLAB_BUILD_TESTS)
     target_link_libraries(test_registry PRIVATE physicslab_core)
     physicslab_warnings(test_registry)
     add_test(NAME registry COMMAND test_registry)
+
+    add_executable(test_project tests/test_project.cpp)
+    target_link_libraries(test_project PRIVATE physicslab_core)
+    physicslab_warnings(test_project)
+    add_test(NAME project COMMAND test_project)
+    add_test(NAME run_rlc COMMAND physicslab --run ${CMAKE_SOURCE_DIR}/tests/projects/rlc_libre.json --export ${CMAKE_BINARY_DIR}/run_rlc)
+    set_tests_properties(run_rlc PROPERTIES PASS_REGULAR_EXPRESSION "2 courbe\\(s\\), 5 mesure\\(s\\)")
 
     # Test GPU (M7) : exige un pilote OpenGL 4.5 avec compute shaders, donc désactivé par défaut (machines sans écran, intégration continue).
     option(PHYSICSLAB_GPU_TESTS "Ajouter le test GPU (--gpu-test) à ctest" OFF)

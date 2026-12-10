@@ -5,6 +5,8 @@
 #include <cstdio>
 #include <cstring>
 #include <filesystem>
+#include <fstream>
+#include <sstream>
 #include <memory>
 #include <vector>
 
@@ -20,6 +22,8 @@
 
 #include "DispersionModule.hpp"
 #include "EditorPanels.hpp"
+#include "ModuleFactory.hpp"
+#include "physicslab/core/Project.hpp"
 #include "DoublePendulumModule.hpp"
 #include "KeplerModule.hpp"
 #include "BounceModule.hpp"
@@ -126,6 +130,8 @@ private:
     void buildDefaultLayout(ImGuiID dockId, const ImGuiViewport* viewport);
     void drawMenuBar();
     void activate(int index);
+    void saveProject(const std::string& path);
+    void openProject(const std::string& path);
 
     // fenêtre et rendu
     GLFWwindow* window_ = nullptr;
@@ -134,6 +140,7 @@ private:
     float uiScale_ = 1.0f;
     ViewRect viewRect_{0, 0, 1, 1};
     bool resetLayout_ = false;
+    std::string projectStatus_;
     bool showEditor_ = true;                // panneaux « Détails » et « Tracés »
     std::vector<PlotState> plotStates_;     // un jeu de réglages de tracé par module
 
@@ -220,12 +227,45 @@ void App::activate(int index) {
     modules_[active_]->frameCamera(camera_);
 }
 
+void App::saveProject(const std::string& path) {
+    Registry* reg = modules_[active_]->registry();
+    if (!reg) { projectStatus_ = "Cette simulation n'a pas encore de registre : rien à enregistrer."; return; }
+    Project p;
+    p.sim = active_ + 1;
+    p.level = static_cast<int>(level_) + 1;
+    p.params = currentParams(*reg);
+    std::ofstream f(path, std::ios::binary);
+    if (!f) { projectStatus_ = "Impossible d'écrire " + path; return; }
+    f << projectToJson(p);
+    projectStatus_ = "Enregistré : " + path;
+}
+
+void App::openProject(const std::string& path) {
+    std::ifstream in(path, std::ios::binary);
+    if (!in) { projectStatus_ = "Introuvable : " + path; return; }
+    std::stringstream buffer;
+    buffer << in.rdbuf();
+    Project p;
+    std::string err;
+    if (!parseProject(buffer.str(), p, err)) { projectStatus_ = "Projet invalide : " + err; return; }
+    activate(p.sim - 1);
+    if (p.level) level_ = static_cast<Level>(p.level - 1);
+    Registry* reg = modules_[active_]->registry();
+    if (!reg) { projectStatus_ = "Cette simulation n'a pas encore de registre."; return; }
+    const std::vector<std::string> unknown = applyParams(*reg, p);
+    projectStatus_ = unknown.empty() ? "Ouvert : " + path : "Ouvert, paramètre inconnu : " + unknown[0];
+}
+
 // --------------------------------- UI ----------------------------------
 
 void App::drawMenuBar() {
     if (!ImGui::BeginMainMenuBar()) return;
 
     if (ImGui::BeginMenu("Fichier")) {
+        if (ImGui::MenuItem("Enregistrer le projet (projet.json)")) saveProject("projet.json");
+        if (ImGui::MenuItem("Ouvrir projet.json")) openProject("projet.json");
+        if (!projectStatus_.empty()) ImGui::TextDisabled("%s", projectStatus_.c_str());
+        ImGui::Separator();
         if (ImGui::MenuItem("Quitter")) glfwSetWindowShouldClose(window_, GLFW_TRUE);
         ImGui::EndMenu();
     }
@@ -361,31 +401,7 @@ int App::run(const AppOptions& options) {
     level_ = static_cast<Level>(options.level - 1);
     initImGui();
 
-    modules_.push_back(std::make_unique<ProjectileModule>());
-    modules_.push_back(std::make_unique<OscillatorModule>());
-    modules_.push_back(std::make_unique<PendulumModule>());
-    modules_.push_back(std::make_unique<DoublePendulumModule>());
-    modules_.push_back(std::make_unique<KeplerModule>());
-    modules_.push_back(std::make_unique<NBodyModule>());
-    modules_.push_back(std::make_unique<FrictionModule>());
-    modules_.push_back(std::make_unique<BounceModule>());
-    modules_.push_back(std::make_unique<CradleModule>());
-    modules_.push_back(std::make_unique<RigidBodyModule>());
-    modules_.push_back(std::make_unique<GpuNBodyModule>(PHYSICSLAB_SHADER_DIR));
-    modules_.push_back(std::make_unique<WaveModule>());
-    modules_.push_back(std::make_unique<StringModule>());
-    modules_.push_back(std::make_unique<DispersionModule>());
-    modules_.push_back(std::make_unique<WaveTankModule>(PHYSICSLAB_SHADER_DIR));
-    modules_.push_back(std::make_unique<YoungModule>(PHYSICSLAB_SHADER_DIR));
-    modules_.push_back(std::make_unique<AcousticsModule>(PHYSICSLAB_SHADER_DIR));
-    modules_.push_back(std::make_unique<LorentzModule>());
-    modules_.push_back(std::make_unique<BottleModule>());
-    modules_.push_back(std::make_unique<PoissonModule>());
-    modules_.push_back(std::make_unique<CoulombModule>(PHYSICSLAB_SHADER_DIR));
-    modules_.push_back(std::make_unique<CoilsModule>());
-    modules_.push_back(std::make_unique<FdtdModule>());
-    modules_.push_back(std::make_unique<RlcModule>());
-    modules_.push_back(std::make_unique<DipoleModule>());
+    for (int sim = 1; sim <= kModuleCount; ++sim) modules_.push_back(makeModule(sim));
     plotStates_.resize(modules_.size());
     activate(std::clamp(options.simulation - 1, 0, static_cast<int>(modules_.size()) - 1));
 
@@ -442,6 +458,41 @@ int App::run(const AppOptions& options) {
 }
 
 }  // namespace
+
+bool moduleNeedsGl(int sim) {
+    return sim == 11 || sim == 15 || sim == 16 || sim == 17 || sim == 21;
+}
+
+std::unique_ptr<SimulationModule> makeModule(int sim) {
+    switch (sim) {
+        case 1: return std::make_unique<ProjectileModule>();
+        case 2: return std::make_unique<OscillatorModule>();
+        case 3: return std::make_unique<PendulumModule>();
+        case 4: return std::make_unique<DoublePendulumModule>();
+        case 5: return std::make_unique<KeplerModule>();
+        case 6: return std::make_unique<NBodyModule>();
+        case 7: return std::make_unique<FrictionModule>();
+        case 8: return std::make_unique<BounceModule>();
+        case 9: return std::make_unique<CradleModule>();
+        case 10: return std::make_unique<RigidBodyModule>();
+        case 11: return std::make_unique<GpuNBodyModule>(PHYSICSLAB_SHADER_DIR);
+        case 12: return std::make_unique<WaveModule>();
+        case 13: return std::make_unique<StringModule>();
+        case 14: return std::make_unique<DispersionModule>();
+        case 15: return std::make_unique<WaveTankModule>(PHYSICSLAB_SHADER_DIR);
+        case 16: return std::make_unique<YoungModule>(PHYSICSLAB_SHADER_DIR);
+        case 17: return std::make_unique<AcousticsModule>(PHYSICSLAB_SHADER_DIR);
+        case 18: return std::make_unique<LorentzModule>();
+        case 19: return std::make_unique<BottleModule>();
+        case 20: return std::make_unique<PoissonModule>();
+        case 21: return std::make_unique<CoulombModule>(PHYSICSLAB_SHADER_DIR);
+        case 22: return std::make_unique<CoilsModule>();
+        case 23: return std::make_unique<FdtdModule>();
+        case 24: return std::make_unique<RlcModule>();
+        case 25: return std::make_unique<DipoleModule>();
+        default: return nullptr;
+    }
+}
 
 int runApplication(const AppOptions& options) {
     App app;

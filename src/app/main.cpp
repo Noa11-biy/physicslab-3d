@@ -2,11 +2,15 @@
 #include <cstdlib>
 #include <cstring>
 
+#include <string>
+
 #include "Application.hpp"
+#include "ProjectRunner.hpp"
 #include "physicslab/core/Level.hpp"
 
 int main(int argc, char** argv) {
     pl::AppOptions options;
+    std::string runPath, exportDir = "export";
     for (int i = 1; i < argc; ++i) {
         if (std::strcmp(argv[i], "--smoke-test") == 0) {
             options.smokeTest = true;
@@ -20,12 +24,17 @@ int main(int argc, char** argv) {
                 std::fprintf(stderr, "Le niveau doit être compris entre 1 et %d\n", pl::kLevelCount);
                 return 2;
             }
+        } else if (std::strcmp(argv[i], "--run") == 0 && i + 1 < argc) {
+            runPath = argv[++i];
+        } else if (std::strcmp(argv[i], "--export") == 0 && i + 1 < argc) {
+            exportDir = argv[++i];
         } else if (std::strcmp(argv[i], "--sim") == 0 && i + 1 < argc) {
             options.simulation = std::atoi(argv[++i]);
         } else {
-            std::fprintf(stderr, "Usage : %s [--level 1..6] [--sim 1..25] [--smoke-test] [--gpu-test [--gpu-max-n N]]\n", argv[0]);
+            std::fprintf(stderr, "Usage : %s [--level 1..6] [--sim 1..25] [--smoke-test] [--gpu-test [--gpu-max-n N]] [--run projet.json [--export dossier]]\n", argv[0]);
             return std::strcmp(argv[i], "--help") == 0 ? 0 : 2;
         }
     }
+    if (!runPath.empty()) return pl::runProjectFile(runPath, exportDir);   // sans fenêtre
     return pl::runApplication(options);
 }
