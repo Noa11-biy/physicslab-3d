@@ -16,8 +16,6 @@ constexpr float kLColor[3] = {0.75f, 0.50f, 0.95f};
 constexpr float kCColor[3] = {0.30f, 0.95f, 0.85f};
 constexpr float kSColor[3] = {1.0f, 0.9f, 0.3f};
 
-}
-
 }  // namespace
 
 RlcModule::RlcModule() { reset(); }
