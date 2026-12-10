@@ -52,6 +52,35 @@ void Camera::zoom(float wheelTicks) {
     distance = std::clamp(distance * std::pow(0.9f, wheelTicks), 1.0f, 500.0f);
 }
 
+void Camera::forward(float out[3]) const {
+    F3 f, s, u;
+    cameraBasis(*this, f, s, u);
+    out[0] = f.x; out[1] = f.y; out[2] = f.z;
+}
+
+bool Camera::project(float aspect, const float world[3], float& ndcX, float& ndcY) const {
+    F3 f, s, u;
+    cameraBasis(*this, f, s, u);
+    const F3 rel = F3{world[0], world[1], world[2]} - eyePosition(*this);
+    const float z = dot(rel, f);
+    if (z <= 1e-4f) return false;
+    const float th = std::tan(0.5f * fovY);
+    ndcX = dot(rel, s) / (z * th * aspect);
+    ndcY = dot(rel, u) / (z * th);
+    return true;
+}
+
+void Camera::ray(float aspect, float ndcX, float ndcY, float origin[3], float dir[3]) const {
+    F3 f, s, u;
+    cameraBasis(*this, f, s, u);
+    const F3 eye = eyePosition(*this);
+    const float th = std::tan(0.5f * fovY);
+    const F3 d = normalize(F3{f.x + s.x * ndcX * th * aspect + u.x * ndcY * th, f.y + s.y * ndcX * th * aspect + u.y * ndcY * th,
+                              f.z + s.z * ndcX * th * aspect + u.z * ndcY * th});
+    origin[0] = eye.x; origin[1] = eye.y; origin[2] = eye.z;
+    dir[0] = d.x; dir[1] = d.y; dir[2] = d.z;
+}
+
 void Camera::viewProjection(float aspect, float out[16]) const {
     F3 f, s, u;
     cameraBasis(*this, f, s, u);

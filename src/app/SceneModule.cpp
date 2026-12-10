@@ -164,6 +164,49 @@ void SceneModule::update(double frameSeconds) {
     }
 }
 
+bool SceneModule::viewPointer(const ViewPointer& p) {
+    if (!p.camera || scene_.particles.empty()) return false;
+    if (p.pressed) {
+        // particule la plus proche du pointeur, à moins de 22 pixels
+        int best = -1;
+        float bestD = 22.0f;
+        for (int i = 0; i < static_cast<int>(scene_.particles.size()); ++i) {
+            const float w[3] = {static_cast<float>(system_ ? y_[3 * i] : scene_.particles[i].position[0]),
+                                static_cast<float>(system_ ? y_[3 * i + 1] : scene_.particles[i].position[1]),
+                                static_cast<float>(system_ ? y_[3 * i + 2] : scene_.particles[i].position[2])};
+            float nx, ny;
+            if (!p.camera->project(p.aspect, w, nx, ny)) continue;
+            const float dx = (nx - p.ndcX) * p.pixelsPerNdcY * p.aspect, dy = (ny - p.ndcY) * p.pixelsPerNdcY;
+            const float d = std::sqrt(dx * dx + dy * dy);
+            if (d < bestD) { bestD = d; best = i; }
+        }
+        if (best < 0) return false;
+        selected_ = best;
+        drag_ = p.shift ? Drag::Velocity : Drag::Move;
+        for (int c = 0; c < 3; ++c) dragPlane_[c] = scene_.particles[best].position[c];
+        return true;
+    }
+    if (drag_ == Drag::None) return false;
+    if (p.released || !p.down) { drag_ = Drag::None; return false; }
+
+    // point du rayon du pointeur sur le plan perpendiculaire au regard passant par la particule saisie
+    float o[3], d[3], f[3];
+    p.camera->ray(p.aspect, p.ndcX, p.ndcY, o, d);
+    p.camera->forward(f);
+    const double denom = static_cast<double>(d[0]) * f[0] + static_cast<double>(d[1]) * f[1] + static_cast<double>(d[2]) * f[2];
+    if (std::abs(denom) < 1e-6) return true;
+    const double t = ((dragPlane_[0] - o[0]) * f[0] + (dragPlane_[1] - o[1]) * f[1] + (dragPlane_[2] - o[2]) * f[2]) / denom;
+    if (t <= 0.0) return true;
+    SceneParticle& s = scene_.particles[selected_];
+    for (int c = 0; c < 3; ++c) {
+        const double hit = o[c] + t * d[c];
+        if (drag_ == Drag::Move) s.position[c] = hit;
+        else s.velocity[c] = hit - s.position[c];     // la flèche va de la particule au pointeur : 1 unité d'écran = 1 unité de vitesse
+    }
+    rebuild();
+    return true;
+}
+
 void SceneModule::frameCamera(Camera& camera) const {
     camera.target[0] = camera.target[1] = camera.target[2] = 0.0f;
     camera.distance = 6.0f;
@@ -174,7 +217,7 @@ void SceneModule::frameCamera(Camera& camera) const {
 const char* SceneModule::explanation(Level level) const {
     switch (level) {
         case Level::Vulgarisation:
-            return "Ici tu construis ta propre expérience. Chaque bille est une particule : plus elle est lourde, plus elle attire les autres ; une charge positive (rouge) et une charge négative (bleue) "
+            return "Ici tu construis ta propre expérience. Clique sur une bille dans la vue 3D et glisse-la ; avec Maj enfoncée, tu tires la flèche de sa vitesse. Chaque bille est une particule : plus elle est lourde, plus elle attire les autres ; une charge positive (rouge) et une charge négative (bleue) "
                    "s'attirent, deux charges de même couleur se repoussent. Ajoute des billes, change leur poids, leur charge et leur vitesse, puis regarde ce qui arrive. "
                    "Les boutons de départ montrent une planète qui tourne autour d'une étoile, un atome, un projectile qui rebondit sur un noyau et trois corps qui se poursuivent en forme de huit.";
         case Level::Interesse:
@@ -326,6 +369,18 @@ void SceneModule::drawScene(Renderer& renderer, const UiContext&) {
     const int n = system_->count();
     for (int i = 0; i < n && i < static_cast<int>(trails_.size()); ++i)
         if (trails_[i].size() > 1) renderer.draw(Primitive::LineStrip, trails_[i]);
+    // flèches de vitesse (scène de départ) : la particule sélectionnée en blanc
+    std::vector<Vertex> arrows;
+    for (int i = 0; i < n; ++i) {
+        const SceneParticle& q = scene_.particles[i];
+        const float g = i == selected_ ? 1.0f : 0.45f;
+        const float vlen = static_cast<float>(std::sqrt(q.velocity[0] * q.velocity[0] + q.velocity[1] * q.velocity[1] + q.velocity[2] * q.velocity[2]));
+        if (vlen < 1e-9f) continue;
+        arrows.push_back({static_cast<float>(q.position[0]), static_cast<float>(q.position[1]), static_cast<float>(q.position[2]), g, g, g});
+        arrows.push_back({static_cast<float>(q.position[0] + q.velocity[0]), static_cast<float>(q.position[1] + q.velocity[1]),
+                          static_cast<float>(q.position[2] + q.velocity[2]), g, g, g});
+    }
+    if (!arrows.empty() && time_ < 1e-12) renderer.draw(Primitive::Lines, arrows);   // seulement avant le départ : après, elles ne décrivent plus l'état
     for (int i = 0; i < n; ++i) {
         const SceneParticle& p = scene_.particles[i];
         const float* c = colorOf(p);

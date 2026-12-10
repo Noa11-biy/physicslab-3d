@@ -10,6 +10,18 @@
 
 namespace pl {
 
+// Pointeur dans la vue 3D (clic gauche), pour les modules qui laissent manipuler la scène à la souris.
+struct ViewPointer {
+    const Camera* camera = nullptr;
+    float aspect = 1.0f;
+    float ndcX = 0.0f, ndcY = 0.0f;   // position dans la vue, de -1 à 1, y vers le haut
+    float pixelsPerNdcY = 1.0f;       // pour convertir une distance d'écran en pixels
+    bool pressed = false;             // le bouton vient d'être enfoncé
+    bool down = false;                // le bouton est enfoncé
+    bool released = false;            // le bouton vient d'être relâché
+    bool shift = false;
+};
+
 struct UiContext {
     Level level;
     float uiScale;
@@ -41,7 +53,9 @@ public:
 
     // Dessin 3D, appelé après Renderer::beginFrame.
     virtual void drawScene(Renderer& renderer, const UiContext& ctx) = 0;
-    virtual void frameCamera(Camera& camera) const = 0;     // cadrage initial de la scène
+    virtual void frameCamera(Camera& camera) const = 0;
+    // Renvoie vrai si le module prend la main sur ce geste (la caméra ne tourne pas) : à l'appui sur une particule, puis jusqu'au relâchement.
+    virtual bool viewPointer(const ViewPointer&) { return false; }     // cadrage initial de la scène
 };
 
 }  // namespace pl

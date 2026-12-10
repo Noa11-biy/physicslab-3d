@@ -33,6 +33,7 @@ public:
 
     void drawScene(Renderer& renderer, const UiContext& ctx) override;
     void frameCamera(Camera& camera) const override;
+    bool viewPointer(const ViewPointer& p) override;
 
 private:
     void registerQuantities();
@@ -44,6 +45,8 @@ private:
     Registry registry_;
     Scene scene_;
     int selected_ = 0;
+    enum class Drag { None, Move, Velocity } drag_ = Drag::None;   // geste en cours dans la vue 3D
+    double dragPlane_[3] = {0, 0, 0};                               // point du plan de glissement (position de la particule saisie)
 
     // calcul
     std::unique_ptr<SceneSystem> system_;

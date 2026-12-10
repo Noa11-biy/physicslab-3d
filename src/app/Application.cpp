@@ -142,6 +142,7 @@ private:
     ViewRect viewRect_{0, 0, 1, 1};
     bool resetLayout_ = false;
     std::string projectStatus_;
+    bool pointerCaptured_ = false;          // un module garde la souris (glisser une particule)
     bool showEditor_ = true;                // panneaux « Détails » et « Tracés »
     std::vector<PlotState> plotStates_;     // un jeu de réglages de tracé par module
 
@@ -443,7 +444,26 @@ int App::run(const AppOptions& options) {
 
         // Caméra : la souris pilote la scène 3D tant qu'elle n'est pas sur un panneau.
         const ImGuiIO& io = ImGui::GetIO();
-        if (!io.WantCaptureMouse) {
+        // Pointeur de la vue 3D : un module (éditeur de scène) peut prendre la main sur un clic qui touche un de ses objets.
+        {
+            ViewPointer vp;
+            vp.camera = &camera_;
+            vp.aspect = static_cast<float>(viewRect_.w) / static_cast<float>(std::max(1, viewRect_.h));
+            const float mx = io.MousePos.x * io.DisplayFramebufferScale.x, my = io.MousePos.y * io.DisplayFramebufferScale.y;
+            vp.ndcX = 2.0f * (mx - static_cast<float>(viewRect_.x)) / static_cast<float>(std::max(1, viewRect_.w)) - 1.0f;
+            vp.ndcY = 1.0f - 2.0f * (my - static_cast<float>(viewRect_.y)) / static_cast<float>(std::max(1, viewRect_.h));
+            vp.pixelsPerNdcY = 0.5f * static_cast<float>(viewRect_.h);
+            vp.down = ImGui::IsMouseDown(ImGuiMouseButton_Left);
+            vp.pressed = ImGui::IsMouseClicked(ImGuiMouseButton_Left);
+            vp.released = ImGui::IsMouseReleased(ImGuiMouseButton_Left);
+            vp.shift = io.KeyShift;
+            const bool inView = vp.ndcX >= -1.0f && vp.ndcX <= 1.0f && vp.ndcY >= -1.0f && vp.ndcY <= 1.0f;
+            if (pointerCaptured_ || (vp.pressed && !io.WantCaptureMouse && inView)) {
+                const bool consumed = modules_[active_]->viewPointer(vp);
+                pointerCaptured_ = consumed && !vp.released;
+            }
+        }
+        if (!io.WantCaptureMouse && !pointerCaptured_) {
             if (ImGui::IsMouseDown(ImGuiMouseButton_Left)) camera_.orbit(io.MouseDelta.x, io.MouseDelta.y);
             if (ImGui::IsMouseDown(ImGuiMouseButton_Right) || ImGui::IsMouseDown(ImGuiMouseButton_Middle))
                 camera_.pan(io.MouseDelta.x, io.MouseDelta.y);
