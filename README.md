@@ -33,7 +33,7 @@ cmake -S . -B build -G Ninja
 cmake --build build
 ctest --test-dir build --output-on-failure   # tests de validation
 ./build/physicslab                           # lance l'application
-./build/physicslab --level 5 --sim 4        # niveau pédagogique 5 (1 à 6), simulation 4 (1 à 23 : M1, M2, M3, M3b, M4a, M4b, M5a, M5b, M5c, M6, M7, O0, O1, O2, O3, O4, O5, E0, E1, E2, E2b, E3, E4)
+./build/physicslab --level 5 --sim 4        # niveau pédagogique 5 (1 à 6), simulation 4 (1 à 24 : M1, M2, M3, M3b, M4a, M4b, M5a, M5b, M5c, M6, M7, O0, O1, O2, O3, O4, O5, E0, E1, E2, E2b, E3, E4, E5)
 ./build/physicslab --gpu-test               # M7, O3 à O5 : compare les calculs du GPU (compute shaders : N corps, équation d'onde 2D, écran à fentes, sources mobiles) au CPU double, mesure les temps
 ```
 
@@ -84,6 +84,7 @@ Ordre de progression (cocher au fil des modules) :
   - [x] E2b : charges libres en interaction de Coulomb (atome de Bohr, diffusion de Rutherford, plasma de charges ± jusqu'à 4000, champ sur CPU double ou GPU float via le shader de gravitation) ; `--sim 21`, `--gpu-test` [6]
   - [x] E3 : champ magnétique des bobines (Biot-Savart : segments droits, boucle exacte par intégrales elliptiques, paire de Helmholtz, courants opposés, solénoïde, lignes de champ et flèches) ; `--sim 22`
   - [x] E4 : onde électromagnétique en FDTD (grille de Yee 1D et 2D TM_z, interface de Fresnel mesurée, couche absorbante PML de Bérenger contre mur conducteur) ; `--sim 23`
+  - [x] E5 : circuit RLC série (même équation que le ressort de M2 : fréquence propre, facteur de qualité, résonance, bande passante, déphasage, bilan d'énergie, loi des mailles) ; `--sim 24`
 - [ ] Fluides
 - [ ] Plasma
 - [ ] Atomique / Quantique / Nucléaire

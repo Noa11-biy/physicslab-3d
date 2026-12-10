@@ -54,7 +54,8 @@ add_library(physicslab_core STATIC
     src/electro/Poisson.cpp
     src/electro/Coulomb.cpp
     src/electro/BiotSavart.cpp
-    src/electro/Fdtd.cpp)
+    src/electro/Fdtd.cpp
+    src/electro/Rlc.cpp)
 target_include_directories(physicslab_core PUBLIC include)
 physicslab_warnings(physicslab_core)
 # Les boucles de grille des ondes (O0 à O5) sont 10 fois trop lentes sans optimisation : même en Debug, ces fichiers sont compilés en -O2
@@ -104,7 +105,8 @@ add_executable(physicslab
     src/app/PoissonModule.cpp
     src/app/CoulombModule.cpp
     src/app/CoilsModule.cpp
-    src/app/FdtdModule.cpp)
+    src/app/FdtdModule.cpp
+    src/app/RlcModule.cpp)
 target_link_libraries(physicslab PRIVATE physicslab_core physicslab_render glfw imgui implot)
 target_compile_definitions(physicslab PRIVATE
     PHYSICSLAB_SHADER_DIR="${CMAKE_SOURCE_DIR}/shaders")
@@ -149,6 +151,11 @@ if(PHYSICSLAB_BUILD_TESTS)
     target_link_libraries(test_fdtd PRIVATE physicslab_core)
     physicslab_warnings(test_fdtd)
     add_test(NAME fdtd COMMAND test_fdtd)
+
+    add_executable(test_rlc tests/test_rlc.cpp)
+    target_link_libraries(test_rlc PRIVATE physicslab_core)
+    physicslab_warnings(test_rlc)
+    add_test(NAME rlc COMMAND test_rlc)
 
     # Test GPU (M7) : exige un pilote OpenGL 4.5 avec compute shaders, donc désactivé par défaut (machines sans écran, intégration continue).
     option(PHYSICSLAB_GPU_TESTS "Ajouter le test GPU (--gpu-test) à ctest" OFF)
