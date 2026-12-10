@@ -29,7 +29,8 @@ void addSegment(std::vector<Vertex>& v, float x0, float y0, float z0, float x1, 
 
 }  // namespace
 
-StringModule::StringModule() { reset(); }
+StringModule::StringModule() {
+    registerQuantities(); reset(); }
 
 int StringModule::probeBead() const { return std::clamp(static_cast<int>(std::lround(0.29 * (beads_ + 1))), 1, beads_) - 1; }
 
@@ -495,6 +496,26 @@ const char* StringModule::explanation(Level level) const {
                    "Fréquences lues par FFT (fenêtre de Hann, interpolation parabolique de ln|X|) : accord avec ω_n / 2π à 2e-6 (solution exacte) et 1e-5 (RK4). Les harmoniques absents d'un pincement à L/m sont exactement nuls si N+1 est multiple de m.";
     }
     return "";
+}
+
+void StringModule::registerQuantities() {
+    registry_.onChange([this] { reset(); });
+    registry_.number("pluck", "Corde", "Pincement x0 / L", "Où pincer la corde", "", &pluckPos_, 0.05, 0.5, Level::Vulgarisation, 3, false, true);
+    registry_.number("tension", "Corde", "Tension T", "Tension de la corde", "N", &tension_, 0.5, 20.0, Level::Vulgarisation, 2, true, true);
+    registry_.number("density", "Corde", "Masse linéique μ", "Épaisseur (masse)", "kg/m", &density_, 0.2, 5.0, Level::Vulgarisation, 2, true, true);
+    registry_.number("length", "Corde", "Longueur L", "", "m", &length_, 0.5, 2.0, Level::Lycee, 2, false, true);
+    registry_.number("height", "Corde", "Hauteur h", "", "m", &height_, 0.02, 0.25, Level::Lycee, 3, false, true);
+    registry_.number("dt_factor", "Calcul", "Pas dt (× a / c)", "", "", &dtFactor_, 0.05, 1.8, Level::Lycee, 3, true, true);
+    registry_.number("timescale", "Temps", "Vitesse du temps", "", "", &timeScale_, 0.05, 4.0, Level::Interesse, 2, true, false);
+    registry_.addSeries({"probe", "Masse observée", "m", seriesGetter(&probe_)});
+    registry_.addSeries({"probe_exact", "Masse observée, exacte", "m", seriesGetter(&probeExact_)});
+    registry_.addSeries({"drift", "Dérive d'énergie", "", seriesGetter(&drift_)});
+    registry_.choice("mode", "Corde", "Mode de départ (0 = pincement)", 12.0, [this] { return static_cast<double>(startMode_); },
+                     [this](double v) { startMode_ = static_cast<int>(v); }, true, 0, Level::Vulgarisation);
+    registry_.choice("beads", "Calcul", "Nombre de masses N", 200.0, [this] { return static_cast<double>(beads_); },
+                     [this](double v) { beads_ = static_cast<int>(v); }, true, 8, Level::Lycee);
+    registry_.choice("solver", "Calcul", "Schéma (0 à 3)", 3.0, [this] { return static_cast<double>(solverIndex_); },
+                     [this](double v) { solverIndex_ = static_cast<int>(v); }, true, 0, Level::Lycee);
 }
 
 }  // namespace pl

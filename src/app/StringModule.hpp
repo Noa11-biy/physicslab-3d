@@ -21,6 +21,8 @@ public:
     const char* title() const override { return "O1 - Corde vibrante (modes propres et harmoniques)"; }
     const char* explanation(Level level) const override;
 
+    Registry* registry() override { return &registry_; }
+
     void reset() override;
     void update(double frameSeconds) override;
 
@@ -34,6 +36,8 @@ public:
     void frameCamera(Camera& camera) const override;
 
 private:
+    void registerQuantities();
+    Registry registry_;
     static constexpr std::size_t kMaxRecord = 65536;  // échantillons gardés pour la FFT
 
     int probeBead() const;                 // masse observée (indice 0 .. N-1), vers x = 0.29 L : ne tombe sur aucun noeud des modes 1 à 6

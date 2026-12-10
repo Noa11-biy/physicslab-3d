@@ -47,7 +47,8 @@ void addSegment(std::vector<Vertex>& v, float x0, float y0, float z0, float x1, 
 
 }  // namespace
 
-DispersionModule::DispersionModule() { reset(); }
+DispersionModule::DispersionModule() {
+    registerQuantities(); reset(); }
 
 double DispersionModule::cflLimit() const { return dsp::cflLimit(dimension_); }
 
@@ -615,6 +616,22 @@ const char* DispersionModule::explanation(Level level) const {
                    "(à condition de démarrer par un état cohérent avec la grille : la vitesse initiale du continu ajoute une onde de retour de 8 %).";
     }
     return "";
+}
+
+void DispersionModule::registerQuantities() {
+    registry_.onChange([this] { reset(); });
+    registry_.number("timescale", "Temps", "Vitesse du temps", "", "", &timeScale_, 0.05, 4.0, Level::Interesse, 2, true, false);
+    registry_.addScalar({"t", "Temps", "s", [this] { return timeNow(); }});
+    registry_.addScalar({"max_abs", "Amplitude maximale", "", [this] { return maxAbsNow(); }});
+    registry_.addScalar({"dx", "Taille des cases", "m", [this] { return dxNow(); }});
+    registry_.choice("dimension", "Domaine", "Dimension (1 corde, 2 surface)", 2.0, [this] { return static_cast<double>(dimension_); },
+                     [this](double v) { dimension_ = static_cast<int>(v); }, true, 1, Level::Vulgarisation);
+    registry_.choice("shape", "Domaine", "Forme (0 bosse, 1 paquet)", 1.0, [this] { return static_cast<double>(shape_); },
+                     [this](double v) { shape_ = static_cast<int>(v); }, true, 0, Level::Vulgarisation);
+    registry_.choice("ppw", "Domaine", "Cases par longueur d'onde", 60.0, [this] { return static_cast<double>(ppw_); },
+                     [this](double v) { ppw_ = static_cast<int>(v); }, true, 3, Level::Vulgarisation);
+    registry_.choice("cfl", "Domaine", "Nombre de Courant", 1.2, [this] { return cflNow(); },
+                     [this](double v) { (dimension_ == 1 ? cfl1D_ : cfl2D_) = v; }, true, 0.05, Level::Interesse, false, 3);
 }
 
 }  // namespace pl

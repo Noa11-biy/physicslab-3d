@@ -58,10 +58,11 @@ public:
     }
     // Choix entier 0..hi (scénario, modèle de calcul…) lu et écrit par fonctions.
     void choice(std::string id, std::string group, std::string label, double hi, std::function<double()> get, std::function<void(double)> set,
-                bool resets = false) {
+                bool resets = false, double lo = 0.0, Level minLevel = Level::Vulgarisation, bool isInteger = true, int decimals = 0) {
         Param p;
         p.id = std::move(id); p.group = std::move(group); p.label = std::move(label);
-        p.lo = 0.0; p.hi = hi; p.integer = true; p.decimals = 0; p.resets = resets;
+        p.minLevel = minLevel;
+        p.lo = lo; p.hi = hi; p.integer = isInteger; p.decimals = decimals; p.resets = resets;
         p.getter = std::move(get); p.setter = std::move(set);
         addParam(std::move(p));
     }

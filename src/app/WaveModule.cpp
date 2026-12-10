@@ -44,7 +44,8 @@ void addFrame(std::vector<Vertex>& v, float hx, float hz, const float* c) {
 
 }  // namespace
 
-WaveModule::WaveModule() { reset(); }
+WaveModule::WaveModule() {
+    registerQuantities(); reset(); }
 
 double WaveModule::length() const { return dimension_ == 1 ? kLength1D : kSide2D; }
 double WaveModule::cflLimit() const { return dimension_ == 1 ? 1.0 : waves::Wave2D::kCflLimit; }
@@ -475,6 +476,29 @@ const char* WaveModule::explanation(Level level) const {
                    "l'épaisseur double). C'est la raison d'être des couches parfaitement adaptées (PML).";
     }
     return "";
+}
+
+void WaveModule::registerQuantities() {
+    registry_.onChange([this] { reset(); });
+    registry_.number("width", "Impulsion", "Largeur de la bosse", "Taille de la bosse", "m", &width_, 0.1, 0.6, Level::Vulgarisation, 2, false, true);
+    registry_.number("speed", "Impulsion", "Vitesse c", "Vitesse de la vague", "m/s", &speed_, 0.25, 4.0, Level::Interesse, 2, true, true);
+    registry_.number("sponge_fraction", "Éponge", "Épaisseur (part du côté)", "", "", &spongeFraction_, 0.05, 0.4, Level::Lycee, 2, false, true);
+    registry_.number("sponge_strength", "Éponge", "Force R (ondes courtes)", "", "", &spongeStrength_, 0.0001, 0.5, Level::Lycee, 4, true, true);
+    registry_.number("timescale", "Temps", "Vitesse du temps", "", "", &timeScale_, 0.05, 4.0, Level::Interesse, 2, true, false);
+    registry_.addScalar({"t", "Temps", "s", [this] { return timeNow(); }});
+    registry_.addScalar({"energy_now", "Énergie", "", [this] { return energyNow(); }});
+    registry_.addScalar({"max_abs", "Amplitude maximale", "", [this] { return maxAbsNow(); }});
+    registry_.addSeries({"energy", "Énergie E / E0", "", seriesGetter(&energy_)});
+    registry_.choice("dimension", "Domaine", "Dimension (1 corde, 2 surface)", 2.0, [this] { return static_cast<double>(dimension_); },
+                     [this](double v) { dimension_ = static_cast<int>(v); }, true, 1, Level::Vulgarisation);
+    registry_.choice("edge", "Domaine", "Bords (0 absorbants, 1 mur, 2 libre)", 2.0, [this] { return static_cast<double>(edge_); },
+                     [this](double v) { edge_ = static_cast<int>(v); }, true, 0, Level::Vulgarisation);
+    registry_.choice("cells", "Domaine", "Nombre de cases", 1600.0, [this] { return dimension_ == 1 ? cells1D_ : cells2D_; },
+                     [this](double v) { (dimension_ == 1 ? cells1D_ : cells2D_) = static_cast<int>(v); }, true, 40, Level::Lycee);
+    registry_.choice("cfl", "Domaine", "Nombre de Courant", 1.2, [this] { return cflNow(); },
+                     [this](double v) { (dimension_ == 1 ? cfl1D_ : cfl2D_) = v; }, true, 0.05, Level::Lycee, false, 3);
+    registry_.choice("sponge_order", "Éponge", "Ordre du profil", 4.0, [this] { return static_cast<double>(spongeOrder_); },
+                     [this](double v) { spongeOrder_ = static_cast<int>(v); }, true, 1, Level::Lycee);
 }
 
 }  // namespace pl

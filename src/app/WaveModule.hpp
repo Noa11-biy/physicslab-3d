@@ -19,6 +19,8 @@ public:
     const char* title() const override { return "O0 - Une impulsion sur une grille (corde et surface)"; }
     const char* explanation(Level level) const override;
 
+    Registry* registry() override { return &registry_; }
+
     void reset() override;
     void update(double frameSeconds) override;
 
@@ -32,6 +34,8 @@ public:
     void frameCamera(Camera& camera) const override;
 
 private:
+    void registerQuantities();
+    Registry registry_;
     enum EdgeKind { kAbsorbing = 0, kWall = 1, kFree = 2 };
 
     double length() const;                       // côté du domaine [m]
