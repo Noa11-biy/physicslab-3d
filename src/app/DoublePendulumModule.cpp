@@ -515,6 +515,16 @@ void DoublePendulumModule::registerQuantities() {
     addSolverSeries(registry_, "theta2", "Angle du bas", "rad", [this](int k) { return &runs_[k].theta2; });
     addSolverSeries(registry_, "energy", "Énergie (écart à t=0)", "J", [this](int k) { return &runs_[k].energy; });
     addSolverSeries(registry_, "error", "Écart à la référence", "rad", [this](int k) { return &runs_[k].error; });
+    for (int k = 0; k < SolverSet::kFixedStep; ++k) {
+        registry_.addTable({std::string("convergence_") + kSolverIds[k], std::string("Étude de convergence (") + kSolverIds[k] + ")",
+                            [this, k](std::vector<std::string>& n, std::vector<std::vector<double>>& c) {
+                                if (convergenceDirty_) computeConvergence();
+                                n = {"dt", "error"};
+                                c = {convergence_[k].dt, convergence_[k].err};
+                            }});
+        registry_.addScalar({std::string("order_") + kSolverIds[k], std::string("Ordre mesuré (") + kSolverIds[k] + ")", "",
+                             [this, k] { if (convergenceDirty_) computeConvergence(); return convergence_[k].slope; }});
+    }
 }
 
 }  // namespace pl

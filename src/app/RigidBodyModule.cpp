@@ -834,6 +834,17 @@ void RigidBodyModule::registerQuantities() {
         registry_.addSeries({"norm_" + s, "Norme du quaternion (" + s + ")", "", seriesGetter(&runs_[m].norm)});
     }
     for (int k = 0; k < 3; ++k) registry_.addSeries({"w" + std::to_string(k + 1) + "_exact", "ω" + std::to_string(k + 1) + " exacte", "rad/s", seriesGetter(&refW_[k])});
+    static const char* const kFixed[kFixedMethods] = {"euler", "rk4", "lie", "splitting"};
+    for (int k = 0; k < kFixedMethods; ++k) {
+        registry_.addTable({std::string("convergence_") + kFixed[k], std::string("Étude de convergence (") + kFixed[k] + ")",
+                            [this, k](std::vector<std::string>& n, std::vector<std::vector<double>>& c) {
+                                if (convergenceDirty_) computeConvergence();
+                                n = {"dt", "error"};
+                                c = {convergence_[k].x, convergence_[k].y};
+                            }});
+        registry_.addScalar({std::string("order_") + kFixed[k], std::string("Ordre mesuré (") + kFixed[k] + ")", "",
+                             [this, k] { if (convergenceDirty_) computeConvergence(); return convergence_[k].slope; }});
+    }
 }
 
 }  // namespace pl

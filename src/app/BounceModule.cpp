@@ -728,6 +728,16 @@ void BounceModule::registerQuantities() {
                      [this](double v) { scenario_ = static_cast<Scenario>(static_cast<int>(v)); }, true);
     registry_.choice("model", "Calcul", "Modèle (0 naïf, 1 événement)", 1.0, [this] { return static_cast<double>(model_); },
                      [this](double v) { model_ = static_cast<ContactModel>(static_cast<int>(v)); }, true);
+    for (int k = 0; k < SolverSet::kFixedStep; ++k) {
+        registry_.addTable({std::string("convergence_") + kSolverIds[k], std::string("Étude de convergence (") + kSolverIds[k] + ")",
+                            [this, k](std::vector<std::string>& n, std::vector<std::vector<double>>& c) {
+                                if (convergenceDirty_) computeConvergence();
+                                n = {"x", "error"};
+                                c = {convergence_[k].x, convergence_[k].y};
+                            }});
+        registry_.addScalar({std::string("order_") + kSolverIds[k], std::string("Ordre mesuré (") + kSolverIds[k] + ")", "",
+                             [this, k] { if (convergenceDirty_) computeConvergence(); return convergence_[k].slope; }});
+    }
 }
 
 }  // namespace pl

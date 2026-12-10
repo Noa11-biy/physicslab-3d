@@ -45,6 +45,12 @@ struct SeriesOut {
     std::function<void(std::vector<double>&, std::vector<double>&)> get;
 };
 
+// Tableau de colonnes (étude de convergence, balayage, profil) : `get` remplit les noms et les colonnes, de même longueur.
+struct Table {
+    std::string id, label;
+    std::function<void(std::vector<std::string>&, std::vector<std::vector<double>>&)> get;
+};
+
 class Registry {
 public:
     void addParam(Param p) { params_.push_back(std::move(p)); }
@@ -68,11 +74,13 @@ public:
     }
     void addScalar(Scalar s) { scalars_.push_back(std::move(s)); }
     void addSeries(SeriesOut s) { series_.push_back(std::move(s)); }
+    void addTable(Table t) { tables_.push_back(std::move(t)); }
     void onChange(std::function<void()> f) { onChange_ = std::move(f); }
 
     const std::vector<Param>& params() const { return params_; }
     const std::vector<Scalar>& scalars() const { return scalars_; }
     const std::vector<SeriesOut>& series() const { return series_; }
+    const std::vector<Table>& tables() const { return tables_; }
 
     static double read(const Param& p) { return p.value ? *p.value : p.getter(); }
     static void write(const Param& p, double v) {
@@ -113,7 +121,17 @@ public:
         return false;
     }
 
+    bool table(const std::string& id, std::vector<std::string>& names, std::vector<std::vector<double>>& cols) const {
+        for (const Table& t : tables_) {
+            if (t.id != id) continue;
+            t.get(names, cols);
+            return true;
+        }
+        return false;
+    }
+
 private:
+    std::vector<Table> tables_;
     std::vector<Param> params_;
     std::vector<Scalar> scalars_;
     std::vector<SeriesOut> series_;

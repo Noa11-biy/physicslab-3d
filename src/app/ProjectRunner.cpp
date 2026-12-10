@@ -65,11 +65,23 @@ int runProjectFile(const std::string& projectPath, const std::string& outDir) {
         scalars += id + line;
     }
 
+    std::vector<std::pair<std::string, std::string>> tables;   // (id, contenu CSV)
+    for (const std::string& id : project.tables) {
+        std::vector<std::string> names;
+        std::vector<std::vector<double>> cols;
+        if (!registry->table(id, names, cols)) {
+            std::fprintf(stderr, "Tableau inconnu : %s\n", id.c_str());
+            return 2;
+        }
+        tables.emplace_back(id, tableToCsv(names, cols));
+    }
+
     std::filesystem::create_directories(outDir);
+    for (const auto& t : tables) std::ofstream(std::filesystem::path(outDir) / ("table_" + t.first + ".csv"), std::ios::binary) << t.second;
     std::ofstream(std::filesystem::path(outDir) / "series.csv", std::ios::binary) << seriesToCsv(series);
     std::ofstream(std::filesystem::path(outDir) / "scalars.csv", std::ios::binary) << scalars;
-    std::printf("projet : %s, simulation %d, %d images de %g s, %zu courbe(s), %zu mesure(s) -> %s\n", projectPath.c_str(), project.sim,
-                project.frames, project.frame, series.size(), project.scalars.size(), outDir.c_str());
+    std::printf("projet : %s, simulation %d, %d images de %g s, %zu courbe(s), %zu mesure(s), %zu tableau(x) -> %s\n", projectPath.c_str(), project.sim,
+                project.frames, project.frame, series.size(), project.scalars.size(), tables.size(), outDir.c_str());
     return 0;
 }
 

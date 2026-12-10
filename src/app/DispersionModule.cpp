@@ -632,6 +632,19 @@ void DispersionModule::registerQuantities() {
                      [this](double v) { ppw_ = static_cast<int>(v); }, true, 3, Level::Vulgarisation);
     registry_.choice("cfl", "Domaine", "Nombre de Courant", 1.2, [this] { return cflNow(); },
                      [this](double v) { (dimension_ == 1 ? cfl1D_ : cfl2D_) = v; }, true, 0.05, Level::Interesse, false, 3);
+    registry_.addTable({"convergence_size", "Erreur d'une bosse selon la taille des cases",
+                        [this](std::vector<std::string>& n, std::vector<std::vector<double>>& c) {
+                            if (convDirty_) computeConvergence();
+                            n = {"dx", "error"};
+                            c = {conv_.dx, conv_.err};
+                        }});
+    registry_.addTable({"convergence_courant", "Erreur selon le nombre de Courant",
+                        [this](std::vector<std::string>& n, std::vector<std::vector<double>>& c) {
+                            if (convDirty_) computeConvergence();
+                            n = {"cfl", "error"};
+                            c = {conv_.cfl, conv_.errC};
+                        }});
+    registry_.addScalar({"order", "Ordre mesuré", "", [this] { if (convDirty_) computeConvergence(); return conv_.slope; }});
 }
 
 }  // namespace pl

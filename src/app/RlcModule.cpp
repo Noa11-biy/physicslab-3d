@@ -69,6 +69,11 @@ void RlcModule::registerQuantities() {
     registry_.addSeries({"vL", "Tension de la bobine", "V", seriesGetter(&vlSeries_)});
     registry_.addSeries({"vS", "Tension de la source", "V", seriesGetter(&vsSeries_)});
     registry_.addSeries({"energy", "Énergie stockée", "J", seriesGetter(&energySeries_)});
+    registry_.addTable({"resonance", "Courbe de résonance : courant et déphasage selon ω / ω0",
+                        [this](std::vector<std::string>& n, std::vector<std::vector<double>>& c) {
+                            n = {"omega_ratio", "current_over_U_over_R", "phase_deg"};
+                            c = {sweepW_, sweepI_, sweepPhase_};
+                        }});
 }
 
 electro::SeriesRlc RlcModule::circuit() const {

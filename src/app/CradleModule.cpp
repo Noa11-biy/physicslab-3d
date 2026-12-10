@@ -636,6 +636,16 @@ void CradleModule::registerQuantities() {
     }
     for (int k = 0; k < kMaxBalls - 1; ++k)
         registry_.addSeries({"force" + std::to_string(k + 1), "Force entre les billes " + std::to_string(k + 1) + " et " + std::to_string(k + 2), "N", seriesGetter(&force_[k])});
+    for (int k = 0; k < SolverSet::kFixedStep; ++k) {
+        registry_.addTable({std::string("convergence_") + kSolverIds[k], std::string("Étude de convergence (") + kSolverIds[k] + ")",
+                            [this, k](std::vector<std::string>& n, std::vector<std::vector<double>>& c) {
+                                if (convergenceDirty_) computeConvergence();
+                                n = {"x", "error"};
+                                c = {convergence_[k].x, convergence_[k].y};
+                            }});
+        registry_.addScalar({std::string("order_") + kSolverIds[k], std::string("Ordre mesuré (") + kSolverIds[k] + ")", "",
+                             [this, k] { if (convergenceDirty_) computeConvergence(); return convergence_[k].slope; }});
+    }
 }
 
 }  // namespace pl

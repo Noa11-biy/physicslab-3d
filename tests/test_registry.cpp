@@ -59,6 +59,13 @@ int main() {
     CHECK(std::stod(csv.substr(csv.find("a,0.1") + 2, 19)) == 0.1);
     CHECK(nearestIndex({0.0, 1.0, 2.0}, 1.4) == 1 && nearestIndex({0.0, 1.0, 2.0}, 1.6) == 2 && nearestIndex({}, 1.0) == -1);
 
+    // tableaux : accès par identifiant, CSV large avec colonnes de longueurs différentes
+    reg.addTable({"t", "tableau", [](std::vector<std::string>& n, std::vector<std::vector<double>>& c) { n = {"a", "b"}; c = {{1.0, 2.0}, {0.5}}; }});
+    std::vector<std::string> tn;
+    std::vector<std::vector<double>> tc;
+    CHECK(reg.table("t", tn, tc) && tn.size() == 2 && tc[1][0] == 0.5 && !reg.table("zzz", tn, tc));
+    CHECK(tableToCsv(tn, tc) == "a,b\n1,0.5\n2,\n");
+
     std::printf(failures ? "%d echec(s)\n" : "registre : OK\n", failures);
     return failures ? 1 : 0;
 }

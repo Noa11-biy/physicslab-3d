@@ -259,6 +259,13 @@ void DipoleModule::registerQuantities() {
     registry_.choice("p0", "Dipôle", "Moment p0", 10.0, [this] { return p0_ * 1e12; }, [this](double v) { p0_ = v * 1e-12; }, true, 0.1, Level::Vulgarisation, false, 2);
     registry_.choice("pml", "Dipôle", "Couche absorbante PML (0 mur conducteur, 1 PML)", 1.0, [this] { return static_cast<double>(pml_); },
                      [this](double v) { pml_ = static_cast<int>(v); }, true, 0, Level::Vulgarisation);
+    registry_.addTable({"sweep", "Balayage en fréquence : puissance mesurée et théorique",
+                        [this](std::vector<std::string>& n, std::vector<std::vector<double>>& c) {
+                            if (sweepOmega_.empty()) runSweep();
+                            n = {"omega", "power", "theory"};
+                            c = {sweepOmega_, sweepPower_, sweepTheory_};
+                        }});
+    registry_.addScalar({"sweep_slope_now", "Pente du balayage (ln P selon ln ω)", "", [this] { if (sweepOmega_.empty()) runSweep(); return sweepSlope_; }});
 }
 
 }  // namespace pl

@@ -90,6 +90,16 @@ void OscillatorModule::registerQuantities() {
         registry_.addSeries({std::string("x_") + kIds[i], std::string("Position (") + kIds[i] + ")", "m", seriesGetter(&runs_[i].x)});
         registry_.addSeries({std::string("error_") + kIds[i], std::string("Écart à l'exacte (") + kIds[i] + ")", "m", seriesGetter(&runs_[i].error)});
     }
+    for (int k = 0; k < SolverSet::kFixedStep; ++k) {
+        registry_.addTable({std::string("convergence_") + kSolverIds[k], std::string("Étude de convergence (") + kSolverIds[k] + ")",
+                            [this, k](std::vector<std::string>& n, std::vector<std::vector<double>>& c) {
+                                if (convergenceDirty_) computeConvergence();
+                                n = {"dt", "error"};
+                                c = {convergence_[k].dt, convergence_[k].err};
+                            }});
+        registry_.addScalar({std::string("order_") + kSolverIds[k], std::string("Ordre mesuré (") + kSolverIds[k] + ")", "",
+                             [this, k] { if (convergenceDirty_) computeConvergence(); return convergence_[k].slope; }});
+    }
 }
 
 const char* OscillatorModule::explanation(Level level) const {

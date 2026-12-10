@@ -37,9 +37,10 @@ int main() {
     p.level = 5;
     p.frame = 0.1 + 0.2;
     p.scalars = {"f0", "Q"};
+    p.tables = {"resonance"};
     Project q;
     CHECK(parseProject(projectToJson(p), q, err));
-    CHECK(q.sim == 24 && q.level == 5 && q.frame == p.frame && q.params == p.params && q.series == p.series && q.scalars == p.scalars);
+    CHECK(q.sim == 24 && q.level == 5 && q.frame == p.frame && q.params == p.params && q.series == p.series && q.scalars == p.scalars && q.tables == p.tables);
 
     // application aux réglages d'un registre
     double r = 10.0, l = 1.0;

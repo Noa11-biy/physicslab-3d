@@ -670,6 +670,22 @@ void KeplerModule::registerQuantities() {
     addSolverSeries(registry_, "momentum_error", "Écart de moment cinétique", "", [this](int k) { return &runs_[k].momentum; });
     addSolverSeries(registry_, "step", "Pas du solveur", "", [this](int k) { return &runs_[k].stepSize; });
     addSolverSeries(registry_, "precession", "Précession cumulée", "deg", [this](int k) { return &runs_[k].precession; });
+    for (int k = 0; k < SolverSet::kFixedStep; ++k) {
+        registry_.addTable({std::string("convergence_") + kSolverIds[k], std::string("Étude de convergence (") + kSolverIds[k] + ")",
+                            [this, k](std::vector<std::string>& n, std::vector<std::vector<double>>& c) {
+                                if (convergenceDirty_) computeConvergence();
+                                n = {"x", "error"};
+                                c = {convergence_[k].x, convergence_[k].y};
+                            }});
+        registry_.addScalar({std::string("order_") + kSolverIds[k], std::string("Ordre mesuré (") + kSolverIds[k] + ")", "",
+                             [this, k] { if (convergenceDirty_) computeConvergence(); return convergence_[k].slope; }});
+    }
+    registry_.addTable({"precession_scan", "Précession par orbite selon le pas",
+                        [this](std::vector<std::string>& n, std::vector<std::vector<double>>& c) {
+                            if (scanDirty_) computePrecessionScan();
+                            n = {"x", "symplectic", "verlet", "theory"};
+                            c = {scanSymplectic_.x, scanSymplectic_.y, scanVerlet_.y, scanTheory_.y};
+                        }});
 }
 
 }  // namespace pl

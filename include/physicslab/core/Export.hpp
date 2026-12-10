@@ -28,6 +28,27 @@ inline std::string seriesToCsv(const std::vector<NamedSeries>& list) {
     return out;
 }
 
+// CSV « large » : une colonne par grandeur, une ligne par point (colonnes de longueurs différentes : cellules vides).
+inline std::string tableToCsv(const std::vector<std::string>& names, const std::vector<std::vector<double>>& cols) {
+    std::string out;
+    for (std::size_t c = 0; c < names.size(); ++c) out += (c ? "," : "") + names[c];
+    out += "\n";
+    std::size_t rows = 0;
+    for (const auto& col : cols) rows = col.size() > rows ? col.size() : rows;
+    char cell[40];
+    for (std::size_t r = 0; r < rows; ++r) {
+        for (std::size_t c = 0; c < cols.size(); ++c) {
+            if (c) out += ",";
+            if (r < cols[c].size()) {
+                std::snprintf(cell, sizeof cell, "%.17g", cols[c][r]);
+                out += cell;
+            }
+        }
+        out += "\n";
+    }
+    return out;
+}
+
 // Indice du point dont l'abscisse est la plus proche de xq (-1 si la série est vide).
 inline int nearestIndex(const std::vector<double>& x, double xq) {
     int best = -1;

@@ -19,7 +19,7 @@ struct Project {
     std::vector<std::pair<std::string, double>> params;  // identifiants du registre
     int frames = 600;                                   // mode sans fenêtre : nombre d'images simulées
     double frame = 1.0 / 60.0;                          // durée d'une image (s)
-    std::vector<std::string> series, scalars;           // grandeurs à exporter
+    std::vector<std::string> series, scalars, tables;   // grandeurs à exporter
 };
 
 inline bool parseProject(const std::string& text, Project& out, std::string& error) {
@@ -62,7 +62,8 @@ inline bool parseProject(const std::string& text, Project& out, std::string& err
             out.params.emplace_back(kv.first, kv.second.n);
         }
     }
-    return names(j.find("series"), "series", out.series) && names(j.find("scalars"), "scalars", out.scalars);
+    return names(j.find("series"), "series", out.series) && names(j.find("scalars"), "scalars", out.scalars) &&
+           names(j.find("tables"), "tables", out.tables);
 }
 
 namespace detail {
@@ -95,7 +96,7 @@ inline std::string projectToJson(const Project& p) {
     s += "},\n  \"frames\": " + std::to_string(p.frames) + ",\n";
     std::snprintf(buf, sizeof buf, "%.17g", p.frame);
     s += std::string("  \"frame\": ") + buf + ",\n";
-    s += "  \"series\": " + detail::list(p.series) + ",\n  \"scalars\": " + detail::list(p.scalars) + "\n}\n";
+    s += "  \"series\": " + detail::list(p.series) + ",\n  \"scalars\": " + detail::list(p.scalars) + ",\n  \"tables\": " + detail::list(p.tables) + "\n}\n";
     return s;
 }
 

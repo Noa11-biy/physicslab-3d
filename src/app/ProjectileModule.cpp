@@ -436,6 +436,15 @@ void ProjectileModule::registerQuantities() {
     addSolverSeries(registry_, "y", "Hauteur", "m", [this](int k) { return &runs_[k].y; });
     addSolverSeries(registry_, "pos_error", "Écart de position", "m", [this](int k) { return &runs_[k].posError; });
     addSolverSeries(registry_, "energy_error", "Écart d'énergie", "", [this](int k) { return &runs_[k].energyError; });
+    for (int k = 0; k < SolverSet::kFixedStep; ++k) {
+        registry_.addTable({std::string("convergence_") + kSolverIds[k], std::string("Étude de convergence (") + kSolverIds[k] + ")",
+                            [this, k](std::vector<std::string>& n, std::vector<std::vector<double>>& c) {
+                                n = {"dt", "error"};
+                                c = {convergence_[k].dt, convergence_[k].err};
+                            }});
+        registry_.addScalar({std::string("order_") + kSolverIds[k], std::string("Ordre mesuré (") + kSolverIds[k] + ")", "",
+                             [this, k] { return convergence_[k].slope; }});
+    }
 }
 
 }  // namespace pl

@@ -599,6 +599,16 @@ void NBodyModule::registerQuantities() {
     addSolverSeries(registry_, "angular", "Écart de moment cinétique", "", [this](int k) { return &runs_[k].angular; });
     registry_.choice("scenario", "Scénario", "Scénario (0 huit, 1 Lagrange, 2 amas)", 2.0, [this] { return static_cast<double>(scenario_); },
                      [this](double v) { selectScenario(static_cast<Scenario>(static_cast<int>(v))); });
+    for (int k = 0; k < SolverSet::kFixedStep; ++k) {
+        registry_.addTable({std::string("convergence_") + kSolverIds[k], std::string("Étude de convergence (") + kSolverIds[k] + ")",
+                            [this, k](std::vector<std::string>& n, std::vector<std::vector<double>>& c) {
+                                if (convergenceDirty_) computeConvergence();
+                                n = {"x", "error"};
+                                c = {convergence_[k].x, convergence_[k].y};
+                            }});
+        registry_.addScalar({std::string("order_") + kSolverIds[k], std::string("Ordre mesuré (") + kSolverIds[k] + ")", "",
+                             [this, k] { if (convergenceDirty_) computeConvergence(); return convergence_[k].slope; }});
+    }
 }
 
 }  // namespace pl
