@@ -62,7 +62,7 @@ const char* PoissonModule::explanation(Level level) const {
                    "ρ_J = cos(πh/L) ; Gauss-Seidel ρ_J² (rouge-noir) ; SOR avec ω_opt = 2/(1+√(1−ρ_J²)) a ρ = ω_opt − 1 ; le cycle en V de la "
                    "multigrille (2 pré-lissages et 1 post-lissage rouge-noir, restriction pondérée, interpolation bilinéaire) réduit le résidu "
                    "d'environ 0,07 par cycle, indépendamment de N. Mesures pour N = 31 : Jacobi 0,99518 (théorie 0,99518), Gauss-Seidel "
-                   "0,99039 (0,99039), SOR 0,828 (0,821). Travail total : N⁴, N³, N³, N² opérations pour N² inconnues.";
+                   "0,99039 (0,99039), SOR 0,828 (0,821). Travail total : N⁴ (Jacobi), N⁴ (Gauss-Seidel), N³ (SOR), N² (multigrille) opérations pour N² inconnues.";
         case Level::Chercheur:
             return "Pour Poisson −Δu = f avec conditions de Dirichlet, les valeurs propres de l'itération de Jacobi sont "
                    "(cos(mπh) + cos(nπh))/2 ; ρ_J = cos(πh) = 1 − (πh)²/2 + …, d'où le nombre d'itérations ≈ ln(1/ε) / (π²h²/2). La "

@@ -50,7 +50,7 @@ const char* CoulombModule::explanation(Level level) const {
         case Level::Lycee:
             return "L'énergie potentielle de deux charges est U = k q1 q2 / r (négative si elles s'attirent). Orbite circulaire : "
                    "μ v² / r = k e² / r², donc T = 2π √(μ r³ / k e²) avec la masse réduite μ = m1 m2 / (m1 + m2) ; énergie totale E = −k e² / 2r. "
-                   "Positronium (électron et positron) : μ = m/2, la période est donc plus longue que celle de l'hydrogène pour le même rayon. "
+                   "Positronium (électron et positron) : μ = m/2, la période est donc √2 fois plus courte que celle de l'hydrogène pour le même rayon (elle varie comme √μ). "
                    "Rutherford : tan(θ/2) = a / b avec a = k q1 q2 / (μ v²) ; approche minimale frontale 2a (à 5 MeV sur de l'or : 46 femtomètres).";
         case Level::Etudiant:
             return "Le mouvement relatif de deux charges est le problème de Kepler avec GM → k |q1 q2| / μ ; la diffusion de Rutherford est "

@@ -4,7 +4,7 @@ import json, os, re, subprocess, sys
 import pymupdf
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-SUFFIX = "-ondes" if os.environ.get("COURSE") == "ondes" else ""   # voir courses.js
+SUFFIX = {"ondes": "-ondes", "electro": "-electro"}.get(os.environ.get("COURSE"), "")   # voir courses.js
 DOCX = os.path.join(HERE, "cours" + SUFFIX + ".docx")
 PDF = os.path.join(HERE, "cours" + SUFFIX + ".pdf")
 PAGES = os.path.join(HERE, "pages" + SUFFIX + ".json")

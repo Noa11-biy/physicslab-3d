@@ -12,7 +12,7 @@
 //     SOR optimal   omega = 2 / (1 + sqrt(1 - rho_J^2))            omega - 1
 //     multigrille   cycle en V (2 pré-lissages, 1 post-lissage, restriction pondérée, interpolation bilinéaire) : ~0,1, indépendant de N.
 // Jacobi et Gauss-Seidel ont besoin de ~N^2 itérations, SOR de ~N, la multigrille de O(1) cycles : le nombre d'opérations total est
-// O(N^4), O(N^3), O(N^3), O(N^2) pour N^2 inconnues. (Briggs, Henson, McCormick, « A Multigrid Tutorial » ; Press et al., Numerical Recipes § 19.5.)
+// O(N^4), O(N^4), O(N^3), O(N^2) pour N^2 inconnues (Jacobi et Gauss-Seidel : N^2 itérations de N^2 opérations). (Briggs, Henson, McCormick, « A Multigrid Tutorial » ; Press et al., Numerical Recipes § 19.5.)
 #pragma once
 
 #include <vector>
