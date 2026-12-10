@@ -106,7 +106,8 @@ add_executable(physicslab
     src/app/CoulombModule.cpp
     src/app/CoilsModule.cpp
     src/app/FdtdModule.cpp
-    src/app/RlcModule.cpp)
+    src/app/RlcModule.cpp
+    src/app/DipoleModule.cpp)
 target_link_libraries(physicslab PRIVATE physicslab_core physicslab_render glfw imgui implot)
 target_compile_definitions(physicslab PRIVATE
     PHYSICSLAB_SHADER_DIR="${CMAKE_SOURCE_DIR}/shaders")
@@ -156,6 +157,11 @@ if(PHYSICSLAB_BUILD_TESTS)
     target_link_libraries(test_rlc PRIVATE physicslab_core)
     physicslab_warnings(test_rlc)
     add_test(NAME rlc COMMAND test_rlc)
+
+    add_executable(test_dipole tests/test_dipole.cpp)
+    target_link_libraries(test_dipole PRIVATE physicslab_core)
+    physicslab_warnings(test_dipole)
+    add_test(NAME dipole COMMAND test_dipole)
 
     # Test GPU (M7) : exige un pilote OpenGL 4.5 avec compute shaders, donc désactivé par défaut (machines sans écran, intégration continue).
     option(PHYSICSLAB_GPU_TESTS "Ajouter le test GPU (--gpu-test) à ctest" OFF)

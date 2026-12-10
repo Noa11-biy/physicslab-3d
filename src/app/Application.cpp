@@ -44,6 +44,7 @@
 #include "CoilsModule.hpp"
 #include "FdtdModule.hpp"
 #include "RlcModule.hpp"
+#include "DipoleModule.hpp"
 #include "physicslab/core/Level.hpp"
 #include "physicslab/render/Camera.hpp"
 #include "physicslab/render/Renderer.hpp"
@@ -366,6 +367,7 @@ int App::run(const AppOptions& options) {
     modules_.push_back(std::make_unique<CoilsModule>());
     modules_.push_back(std::make_unique<FdtdModule>());
     modules_.push_back(std::make_unique<RlcModule>());
+    modules_.push_back(std::make_unique<DipoleModule>());
     activate(std::clamp(options.simulation - 1, 0, static_cast<int>(modules_.size()) - 1));
 
     using Clock = std::chrono::steady_clock;

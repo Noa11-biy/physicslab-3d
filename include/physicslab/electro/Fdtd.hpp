@@ -89,4 +89,55 @@ private:
     bool dirty_ = true;
 };
 
+// E6 : FDTD à symétrie de révolution (r, z) pour un dipôle oscillant selon z. Champs E_r, E_z, H_phi ; maille carrée d.
+//   eps dE_r/dt = -dH_phi/dz,   eps dE_z/dt = (1 / r) d(r H_phi) / dr - J_z,   mu0 dH_phi/dt = dE_z/dr - dE_r/dz.
+//   Positions : E_r (i + 1/2, j), E_z (i, j + 1/2), H_phi (i + 1/2, j + 1/2), r_i = i d. Sur l'axe : eps dE_z/dt = 4 H_phi(1/2) / d - J_z.
+//   Dipôle ponctuel p(t) sur l'axe : courant J_z = p'(t) / (pi (d/2)^2 d) dans la maille E_z de l'axe, au milieu du domaine en z.
+//   PML (r maximal et deux bouts en z) : H_phi séparé en H_phir + H_phiz (sigma*_r, sigma*_z), E_z amorti par sigma_r, E_r par sigma_z.
+//   Théorie (Jackson § 9.2 ; Milonni et Maclay, arXiv:2408.05844) : pour p(t) = p0 cos(w t),
+//       puissance rayonnée moyenne  P = mu0 p0^2 w^4 / (12 pi c) = p0^2 w^4 / (12 pi eps0 c^3)   (en w^4), diagramme en sin^2(theta),
+//       champ à l'équateur : E_z = -(1 / 4 pi eps0) [ p / r^3 + p' / (c r^2) + p'' / (c^2 r) ] pris au temps retardé t - r / c.
+class Yee2DAxi {
+public:
+    Yee2DAxi(int nr, int nz, double d, double courant);   // nz impair : le dipôle est au centre
+
+    int nr() const { return nr_; }
+    int nz() const { return nz_; }
+    double d() const { return d_; }
+    double dt() const { return dt_; }
+    double time() const { return time_; }
+    int dipoleIndex() const { return (nz_ - 1) / 2; }       // j de la maille E_z du dipôle
+
+    void setPml(int cells, int order, double reflection);
+    void step();
+    // Courant du dipôle (p' [A m]) pour le prochain pas ; à appeler avant step().
+    void setDipoleCurrent(double pDot) { pDot_ = pDot; }
+    // Flux sortant de l'énergie (W) à travers le cylindre r = i_side d, de j_lo d à j_hi d (côté + deux disques), à l'instant du dernier pas.
+    double cylinderFlux(int iSide, int jLo, int jHi) const;
+    // Densité de flux radial S . r_hat [W/m^2] au point (r, z) (z compté depuis le centre du dipôle), à l'instant du dernier pas (interpolation).
+    double radialFluxDensity(double r, double zFromCenter) const;
+    double ez(int i, int j) const { return ez_[ezIdx(i, j)]; }                    // r = i d, z = (j + 1/2) d
+    double er(int i, int j) const { return er_[erIdx(i, j)]; }
+    double hphi(int i, int j) const { return hR_[hIdx(i, j)] + hZ_[hIdx(i, j)]; }
+    double energy() const;
+
+private:
+    int ezIdx(int i, int j) const { return j * (nr_ + 1) + i; }
+    int erIdx(int i, int j) const { return j * nr_ + i; }
+    int hIdx(int i, int j) const { return j * nr_ + i; }
+    void rebuild();
+    double hMid(int i, int j) const { return 0.5 * (hphi(i, j) + hPrev_[hIdx(i, j)]); }
+    int nr_, nz_;
+    double d_, dt_, time_ = 0.0, pDot_ = 0.0;
+    int pml_ = 0, order_ = 3;
+    double reflection_ = 1e-6;
+    bool dirty_ = true;
+    std::vector<double> ez_, ezPrev_, er_, erPrev_, hR_, hZ_, hPrev_;
+    std::vector<double> caEz_, cbEz_, caEr_, cbEr_, daR_, dbR_, daZ_, dbZ_;
+};
+
+// Dipôle oscillant p(t) = p0 cos(w t) : formules exactes.
+double dipoleRadiatedPower(double p0, double omega);                             // moyenne sur une période [W]
+double dipoleEquatorialEz(double p0, double omega, double r, double t);          // E_z à l'équateur, à la distance r, au temps t [V/m]
+
 }  // namespace pl::electro::fdtd

@@ -200,4 +200,144 @@ double Yee2D::energy() const {
     return w * dx_ * dx_;
 }
 
+
+// ------------------------------------------------------------------ axisymétrique (r, z)
+
+Yee2DAxi::Yee2DAxi(int nr, int nz, double d, double courant) : nr_(nr), nz_(nz), d_(d) {
+    dt_ = courant * d / (lightSpeed() * std::sqrt(2.0));
+    ez_.assign(static_cast<size_t>(nr + 1) * nz, 0.0);
+    ezPrev_ = ez_;
+    er_.assign(static_cast<size_t>(nr) * (nz + 1), 0.0);
+    erPrev_ = er_;
+    hR_.assign(static_cast<size_t>(nr) * nz, 0.0);
+    hZ_ = hR_;
+    hPrev_ = hR_;
+}
+
+void Yee2DAxi::setPml(int cells, int order, double reflection) {
+    pml_ = cells;
+    order_ = order;
+    reflection_ = reflection;
+    dirty_ = true;
+}
+
+void Yee2DAxi::rebuild() {
+    const double delta = pml_ * d_;
+    const double smax = pml_ > 0 ? pmlSigmaMax(reflection_, order_, delta) : 0.0;
+    const double mag = mu0 / epsilon0;
+    const double rMax = nr_ * d_, zMax = nz_ * d_;
+    const auto sigR = [&](double r) { return profile(r - (rMax - delta), delta, smax, order_); };
+    const auto sigZ = [&](double z) { return profile(std::max(delta - z, z - (zMax - delta)), delta, smax, order_); };
+    caEz_.assign(ez_.size(), 1.0); cbEz_.assign(ez_.size(), 0.0);
+    for (int j = 0; j < nz_; ++j)
+        for (int i = 0; i <= nr_; ++i) {
+            const double l = sigR(i * d_) * dt_ / (2.0 * epsilon0);
+            caEz_[ezIdx(i, j)] = (1.0 - l) / (1.0 + l);
+            cbEz_[ezIdx(i, j)] = dt_ / epsilon0 / (1.0 + l);
+        }
+    caEr_.assign(er_.size(), 1.0); cbEr_.assign(er_.size(), 0.0);
+    for (int j = 0; j <= nz_; ++j)
+        for (int i = 0; i < nr_; ++i) {
+            const double l = sigZ(j * d_) * dt_ / (2.0 * epsilon0);
+            caEr_[erIdx(i, j)] = (1.0 - l) / (1.0 + l);
+            cbEr_[erIdx(i, j)] = dt_ / epsilon0 / (1.0 + l);
+        }
+    daR_.assign(hR_.size(), 1.0); dbR_.assign(hR_.size(), 0.0); daZ_ = daR_; dbZ_ = dbR_;
+    for (int j = 0; j < nz_; ++j)
+        for (int i = 0; i < nr_; ++i) {
+            const double mr = sigR((i + 0.5) * d_) * mag * dt_ / (2.0 * mu0), mz = sigZ((j + 0.5) * d_) * mag * dt_ / (2.0 * mu0);
+            daR_[hIdx(i, j)] = (1.0 - mr) / (1.0 + mr);
+            dbR_[hIdx(i, j)] = dt_ / mu0 / (1.0 + mr);
+            daZ_[hIdx(i, j)] = (1.0 - mz) / (1.0 + mz);
+            dbZ_[hIdx(i, j)] = dt_ / mu0 / (1.0 + mz);
+        }
+    dirty_ = false;
+}
+
+void Yee2DAxi::step() {
+    if (dirty_) rebuild();
+    ezPrev_ = ez_;
+    erPrev_ = er_;
+    for (size_t k = 0; k < hPrev_.size(); ++k) hPrev_[k] = hR_[k] + hZ_[k];
+    const double inv = 1.0 / d_;
+    for (int j = 0; j < nz_; ++j)
+        for (int i = 0; i < nr_; ++i) {
+            const int k = hIdx(i, j);
+            hR_[k] = daR_[k] * hR_[k] + dbR_[k] * inv * (ez_[ezIdx(i + 1, j)] - ez_[ezIdx(i, j)]);
+            hZ_[k] = daZ_[k] * hZ_[k] - dbZ_[k] * inv * (er_[erIdx(i, j + 1)] - er_[erIdx(i, j)]);
+        }
+    for (int j = 0; j < nz_; ++j) {
+        ez_[ezIdx(0, j)] += dt_ / epsilon0 * 4.0 * inv * (hR_[hIdx(0, j)] + hZ_[hIdx(0, j)]);
+        for (int i = 1; i < nr_; ++i) {
+            const double curl = ((i + 0.5) * (hR_[hIdx(i, j)] + hZ_[hIdx(i, j)]) - (i - 0.5) * (hR_[hIdx(i - 1, j)] + hZ_[hIdx(i - 1, j)])) / (i * d_);
+            ez_[ezIdx(i, j)] = caEz_[ezIdx(i, j)] * ez_[ezIdx(i, j)] + cbEz_[ezIdx(i, j)] * curl;
+        }
+        ez_[ezIdx(nr_, j)] = 0.0;
+    }
+    for (int j = 1; j < nz_; ++j)
+        for (int i = 0; i < nr_; ++i) {
+            const int k = erIdx(i, j);
+            er_[k] = caEr_[k] * er_[k] - cbEr_[k] * inv * ((hR_[hIdx(i, j)] + hZ_[hIdx(i, j)]) - (hR_[hIdx(i, j - 1)] + hZ_[hIdx(i, j - 1)]));
+        }
+    const int j0 = dipoleIndex();
+    ez_[ezIdx(0, j0)] -= dt_ / epsilon0 * pDot_ / (constants::pi * 0.25 * d_ * d_ * d_);
+    time_ += dt_;
+}
+
+double Yee2DAxi::cylinderFlux(int iS, int jLo, int jHi) const {
+    const double twoPi = 2.0 * constants::pi;
+    double side = 0.0;
+    for (int j = jLo; j < jHi; ++j) side -= ezPrev_[ezIdx(iS, j)] * 0.5 * (hMid(iS - 1, j) + hMid(iS, j));
+    side *= twoPi * iS * d_ * d_;
+    double caps = 0.0;
+    for (int i = 0; i < iS; ++i) {
+        const double w = twoPi * (i + 0.5) * d_ * d_;
+        caps += w * erPrev_[erIdx(i, jHi)] * 0.5 * (hMid(i, jHi - 1) + hMid(i, jHi));
+        caps -= w * erPrev_[erIdx(i, jLo)] * 0.5 * (hMid(i, jLo - 1) + hMid(i, jLo));
+    }
+    return side + caps;
+}
+
+double Yee2DAxi::radialFluxDensity(double r, double zc) const {
+    const double zAbs = (dipoleIndex() + 0.5) * d_ + zc;
+    // interpolation bilinéaire d'un champ rangé sur une grille de `nx` colonnes, au point (gi, gj) en indices
+    const auto bilinear = [](const auto& f, int nx, int ny, double gi, double gj) {
+        gi = std::clamp(gi, 0.0, nx - 1.0);
+        gj = std::clamp(gj, 0.0, ny - 1.0);
+        const int i0 = std::min(static_cast<int>(gi), nx - 2), j0 = std::min(static_cast<int>(gj), ny - 2);
+        const double fx = gi - i0, fy = gj - j0;
+        return (1 - fx) * (1 - fy) * f(i0, j0) + fx * (1 - fy) * f(i0 + 1, j0) + (1 - fx) * fy * f(i0, j0 + 1) + fx * fy * f(i0 + 1, j0 + 1);
+    };
+    const double ezv = bilinear([&](int i, int j) { return ezPrev_[ezIdx(i, j)]; }, nr_ + 1, nz_, r / d_, zAbs / d_ - 0.5);
+    const double erv = bilinear([&](int i, int j) { return erPrev_[erIdx(i, j)]; }, nr_, nz_ + 1, r / d_ - 0.5, zAbs / d_);
+    const double hv = bilinear([&](int i, int j) { return hMid(i, j); }, nr_, nz_, r / d_ - 0.5, zAbs / d_ - 0.5);
+    const double sR = -ezv * hv, sZ = erv * hv;
+    const double rho = std::hypot(r, zc);
+    return (r * sR + zc * sZ) / rho;
+}
+
+double Yee2DAxi::energy() const {
+    double w = 0.0;
+    for (int j = 0; j < nz_; ++j)
+        for (int i = 0; i <= nr_; ++i) w += 0.5 * epsilon0 * ez_[ezIdx(i, j)] * ez_[ezIdx(i, j)] * (i == 0 ? 0.25 : i) * 2.0 * constants::pi * d_ * d_ * d_;
+    for (int j = 0; j <= nz_; ++j)
+        for (int i = 0; i < nr_; ++i) w += 0.5 * epsilon0 * er_[erIdx(i, j)] * er_[erIdx(i, j)] * (i + 0.5) * 2.0 * constants::pi * d_ * d_ * d_;
+    for (int j = 0; j < nz_; ++j)
+        for (int i = 0; i < nr_; ++i) {
+            const double h = hR_[hIdx(i, j)] + hZ_[hIdx(i, j)];
+            w += 0.5 * mu0 * h * h * (i + 0.5) * 2.0 * constants::pi * d_ * d_ * d_;
+        }
+    return w;
+}
+
+double dipoleRadiatedPower(double p0, double omega) {
+    return mu0 * p0 * p0 * std::pow(omega, 4) / (12.0 * constants::pi * lightSpeed());
+}
+
+double dipoleEquatorialEz(double p0, double omega, double r, double t) {
+    const double c = lightSpeed(), tr = t - r / c;
+    const double p = p0 * std::cos(omega * tr), pd = -p0 * omega * std::sin(omega * tr), pdd = -p0 * omega * omega * std::cos(omega * tr);
+    return -(p / (r * r * r) + pd / (c * r * r) + pdd / (c * c * r)) / (4.0 * constants::pi * epsilon0);
+}
+
 }  // namespace pl::electro::fdtd
