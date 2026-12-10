@@ -8,6 +8,7 @@
 #include "ModuleFactory.hpp"
 #include "physicslab/core/Export.hpp"
 #include "physicslab/core/Project.hpp"
+#include "physicslab/script/LuaHost.hpp"
 
 namespace pl {
 
@@ -101,6 +102,46 @@ int runProjectFile(const std::string& projectPath, const std::string& outDir) {
     std::printf("projet : %s, simulation %d, %d images de %g s, %zu courbe(s), %zu mesure(s), %zu tableau(x) -> %s\n", projectPath.c_str(), project.sim,
                 project.frames, project.frame, series.size(), project.scalars.size(), tables.size(), outDir.c_str());
     return 0;
+}
+
+namespace {
+
+// La simulation d'un script sans fenêtre : un module créé par la fabrique, sans OpenGL.
+class HeadlessTarget final : public ScriptTarget {
+public:
+    Registry* registry() override { return module_ ? module_->registry() : nullptr; }
+    bool select(int sim) override {
+        if (sim < 1 || sim > kModuleCount || moduleNeedsGl(sim)) return false;
+        module_ = makeModule(sim);
+        return true;
+    }
+    void run(int frames, double frameSeconds) override {
+        for (int i = 0; i < frames; ++i) module_->update(frameSeconds);
+    }
+    void reset() override { if (module_) module_->reset(); }
+    Scene* scene() override { return module_ ? module_->scene() : nullptr; }
+    void sceneEdited() override { if (module_) module_->sceneEdited(); }
+
+private:
+    std::unique_ptr<SimulationModule> module_;
+};
+
+}  // namespace
+
+int runScriptFile(const std::string& scriptPath) {
+    std::ifstream in(scriptPath, std::ios::binary);
+    if (!in) {
+        std::fprintf(stderr, "Script introuvable : %s\n", scriptPath.c_str());
+        return 2;
+    }
+    std::stringstream buffer;
+    buffer << in.rdbuf();
+    HeadlessTarget target;
+    LuaHost lua(target);
+    const bool ok = lua.run(buffer.str(), "@" + scriptPath);
+    std::fputs(lua.output().c_str(), stdout);
+    if (!ok) std::fprintf(stderr, "Erreur de script : %s\n", lua.error().c_str());
+    return ok ? 0 : 2;
 }
 
 }  // namespace pl

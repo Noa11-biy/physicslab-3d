@@ -79,6 +79,11 @@ target_include_directories(physicslab_render PUBLIC include)
 target_link_libraries(physicslab_render PUBLIC glad physicslab_core)
 physicslab_warnings(physicslab_render)
 
+# --- Scripts Lua (V5) ---
+add_library(physicslab_script STATIC src/script/LuaHost.cpp)
+target_link_libraries(physicslab_script PUBLIC physicslab_core lua)
+physicslab_warnings(physicslab_script)
+
 # --- Application ---
 add_executable(physicslab
     src/app/main.cpp
@@ -114,7 +119,7 @@ add_executable(physicslab
     src/app/FdtdModule.cpp
     src/app/RlcModule.cpp
     src/app/DipoleModule.cpp)
-target_link_libraries(physicslab PRIVATE physicslab_core physicslab_render glfw imgui implot)
+target_link_libraries(physicslab PRIVATE physicslab_core physicslab_render physicslab_script glfw imgui implot)
 target_compile_definitions(physicslab PRIVATE
     PHYSICSLAB_SHADER_DIR="${CMAKE_SOURCE_DIR}/shaders")
 physicslab_warnings(physicslab)
@@ -184,6 +189,11 @@ if(PHYSICSLAB_BUILD_TESTS)
     physicslab_warnings(test_scene)
     add_test(NAME scene COMMAND test_scene)
 
+    add_executable(test_lua tests/test_lua.cpp)
+    target_link_libraries(test_lua PRIVATE physicslab_script)
+    physicslab_warnings(test_lua)
+    add_test(NAME lua COMMAND test_lua)
+
     add_executable(test_blocks tests/test_blocks.cpp)
     target_link_libraries(test_blocks PRIVATE physicslab_core)
     physicslab_warnings(test_blocks)
@@ -207,6 +217,8 @@ if(PHYSICSLAB_BUILD_TESTS)
     set_tests_properties(run_huit PROPERTIES PASS_REGULAR_EXPRESSION "5 mesure\\(s\\), 1 tableau")
     add_test(NAME run_blocs COMMAND physicslab --run ${CMAKE_SOURCE_DIR}/tests/projects/blocs_ressort.json --export ${CMAKE_BINARY_DIR}/run_blocs)
     set_tests_properties(run_blocs PROPERTIES PASS_REGULAR_EXPRESSION "3 mesure\\(s\\), 0 tableau")
+    add_test(NAME script_lua COMMAND physicslab --script ${CMAKE_SOURCE_DIR}/tests/scripts/rlc_resonance.lua)
+    set_tests_properties(script_lua PROPERTIES PASS_REGULAR_EXPRESSION "R = 40 ohm  ->  Q = 7.906")
     set_tests_properties(run_rlc PROPERTIES PASS_REGULAR_EXPRESSION "2 courbe\\(s\\), 5 mesure\\(s\\), 0 tableau")
 
     # Test GPU (M7) : exige un pilote OpenGL 4.5 avec compute shaders, donc désactivé par défaut (machines sans écran, intégration continue).

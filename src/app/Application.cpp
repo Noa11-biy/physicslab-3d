@@ -23,6 +23,7 @@
 #include "DispersionModule.hpp"
 #include "EditorPanels.hpp"
 #include "ModuleFactory.hpp"
+#include "physicslab/script/LuaHost.hpp"
 #include "BlockDiagramModule.hpp"
 #include "SceneModule.hpp"
 #include "physicslab/core/Project.hpp"
@@ -143,6 +144,14 @@ private:
     ViewRect viewRect_{0, 0, 1, 1};
     bool resetLayout_ = false;
     std::string projectStatus_;
+    // console Lua (V5) : le script pilote la simulation active, ses variables restent d'une exécution à l'autre
+    class AppTarget;
+    std::unique_ptr<ScriptTarget> scriptTarget_;
+    std::unique_ptr<LuaHost> lua_;
+    char scriptBuf_[8192] = "-- Exemple : un circuit RLC, par le texte\nsim.select(24)\nsim.set('R', 50)\nsim.run(300)\nprint('f0 =', sim.get('f0'), ' Q =', sim.get('Q'))\n";
+    std::string scriptOut_;
+    bool showConsole_ = true;
+    void drawConsole();
     bool pointerCaptured_ = false;          // un module garde la souris (glisser une particule)
     bool showEditor_ = true;                // panneaux « Détails » et « Tracés »
     std::vector<PlotState> plotStates_;     // un jeu de réglages de tracé par module
@@ -230,6 +239,55 @@ void App::activate(int index) {
     modules_[active_]->frameCamera(camera_);
 }
 
+// La cible des scripts de la fenêtre : la simulation active.
+class App::AppTarget final : public ScriptTarget {
+public:
+    explicit AppTarget(App& app) : app_(app) {}
+    Registry* registry() override { return app_.modules_[app_.active_]->registry(); }
+    bool select(int sim) override {
+        if (sim < 1 || sim > static_cast<int>(app_.modules_.size())) return false;
+        app_.activate(sim - 1);
+        return true;
+    }
+    void run(int frames, double frameSeconds) override {
+        for (int i = 0; i < frames; ++i) app_.modules_[app_.active_]->update(frameSeconds);
+    }
+    void reset() override { app_.modules_[app_.active_]->reset(); }
+    Scene* scene() override { return app_.modules_[app_.active_]->scene(); }
+    void sceneEdited() override { app_.modules_[app_.active_]->sceneEdited(); }
+
+private:
+    App& app_;
+};
+
+void App::drawConsole() {
+    if (!lua_) {
+        scriptTarget_ = std::make_unique<AppTarget>(*this);
+        lua_ = std::make_unique<LuaHost>(*scriptTarget_);
+    }
+    ImGui::Begin("Console");
+    const float lineH = ImGui::GetTextLineHeightWithSpacing();
+    const bool run = ImGui::InputTextMultiline("##script", scriptBuf_, sizeof scriptBuf_, ImVec2(-1.0f, lineH * 7.0f),
+                                               ImGuiInputTextFlags_AllowTabInput | ImGuiInputTextFlags_EnterReturnsTrue);
+    if (ImGui::Button("Exécuter (Ctrl+Entrée)") || run) {
+        lua_->clearOutput();
+        const bool ok = lua_->run(scriptBuf_, "console");
+        scriptOut_ += lua_->output();
+        if (!ok) scriptOut_ += "Erreur : " + lua_->error() + "\n";
+        if (scriptOut_.size() > 20000) scriptOut_.erase(0, scriptOut_.size() - 20000);
+    }
+    ImGui::SameLine();
+    if (ImGui::Button("Effacer la sortie")) scriptOut_.clear();
+    ImGui::SameLine();
+    ImGui::TextDisabled("sim.select(n)  sim.set(id, v)  sim.get(id)  sim.run(images)  sim.series(id)  sim.list()");
+    if (ImGui::BeginChild("##sortie", ImVec2(0.0f, 0.0f), ImGuiChildFlags_Borders)) {
+        ImGui::TextUnformatted(scriptOut_.c_str());
+        if (ImGui::GetScrollY() >= ImGui::GetScrollMaxY() - 4.0f) ImGui::SetScrollHereY(1.0f);
+    }
+    ImGui::EndChild();
+    ImGui::End();
+}
+
 void App::saveProject(const std::string& path) {
     Registry* reg = modules_[active_]->registry();
     if (!reg) { projectStatus_ = "Cette simulation n'a pas encore de registre : rien à enregistrer."; return; }
@@ -305,6 +363,7 @@ void App::drawMenuBar() {
     }
     if (ImGui::BeginMenu("Fenêtre")) {
         ImGui::MenuItem("Détails et Tracés (éditeur)", nullptr, &showEditor_);
+        ImGui::MenuItem("Console (script Lua)", nullptr, &showConsole_);
         if (ImGui::MenuItem("Réinitialiser la disposition")) resetLayout_ = true;
         ImGui::EndMenu();
     }
@@ -339,6 +398,7 @@ void App::buildDefaultLayout(ImGuiID dockId, const ImGuiViewport* viewport) {
     ImGui::DockBuilderDockWindow("Graphes", bottom);
     ImGui::DockBuilderDockWindow("Analyse", bottom);
     ImGui::DockBuilderDockWindow("Tracés", bottom);
+    ImGui::DockBuilderDockWindow("Console", bottom);
     ImGui::DockBuilderDockWindow("Invariants", right);
     ImGui::DockBuilderFinish(dockId);
 }
@@ -389,6 +449,7 @@ void App::buildUi() {
     }
 
     sim.drawExtraWindows(ctx);
+    if (showConsole_) drawConsole();
 
     if (sim.hasAnalysis(ctx)) {
         ImGui::Begin("Analyse");
