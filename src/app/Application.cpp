@@ -19,6 +19,7 @@
 #include <implot.h>
 
 #include "DispersionModule.hpp"
+#include "EditorPanels.hpp"
 #include "DoublePendulumModule.hpp"
 #include "KeplerModule.hpp"
 #include "BounceModule.hpp"
@@ -133,6 +134,8 @@ private:
     float uiScale_ = 1.0f;
     ViewRect viewRect_{0, 0, 1, 1};
     bool resetLayout_ = false;
+    bool showEditor_ = true;                // panneaux « Détails » et « Tracés »
+    std::vector<PlotState> plotStates_;     // un jeu de réglages de tracé par module
 
     // pédagogie et simulations
     Level level_ = Level::College;
@@ -238,6 +241,7 @@ void App::drawMenuBar() {
         ImGui::EndMenu();
     }
     if (ImGui::BeginMenu("Fenêtre")) {
+        ImGui::MenuItem("Détails et Tracés (éditeur)", nullptr, &showEditor_);
         if (ImGui::MenuItem("Réinitialiser la disposition")) resetLayout_ = true;
         ImGui::EndMenu();
     }
@@ -267,9 +271,11 @@ void App::buildDefaultLayout(ImGuiID dockId, const ImGuiViewport* viewport) {
     const ImGuiID right = ImGui::DockBuilderSplitNode(rest, ImGuiDir_Right, 0.34f, nullptr, &rest);
 
     ImGui::DockBuilderDockWindow("Simulation", left);
+    ImGui::DockBuilderDockWindow("Détails", left);
     ImGui::DockBuilderDockWindow("Explication", left);
     ImGui::DockBuilderDockWindow("Graphes", bottom);
     ImGui::DockBuilderDockWindow("Analyse", bottom);
+    ImGui::DockBuilderDockWindow("Tracés", bottom);
     ImGui::DockBuilderDockWindow("Invariants", right);
     ImGui::DockBuilderFinish(dockId);
 }
@@ -306,6 +312,18 @@ void App::buildUi() {
     ImGui::Begin("Graphes");
     sim.drawGraphs(ctx);
     ImGui::End();
+
+    // Panneaux générés depuis le registre de grandeurs (modules migrés seulement).
+    if (showEditor_) {
+        if (Registry* reg = sim.registry()) {
+            ImGui::Begin("Détails");
+            if (drawDetailsPanel(*reg, level_)) sim.reset();
+            ImGui::End();
+            ImGui::Begin("Tracés");
+            drawPlotPanel(*reg, plotStates_[active_]);
+            ImGui::End();
+        }
+    }
 
     if (sim.hasAnalysis(ctx)) {
         ImGui::Begin("Analyse");
@@ -368,6 +386,7 @@ int App::run(const AppOptions& options) {
     modules_.push_back(std::make_unique<FdtdModule>());
     modules_.push_back(std::make_unique<RlcModule>());
     modules_.push_back(std::make_unique<DipoleModule>());
+    plotStates_.resize(modules_.size());
     activate(std::clamp(options.simulation - 1, 0, static_cast<int>(modules_.size()) - 1));
 
     using Clock = std::chrono::steady_clock;

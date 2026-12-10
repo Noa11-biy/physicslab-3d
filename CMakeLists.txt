@@ -82,6 +82,7 @@ add_executable(physicslab
     src/app/main.cpp
     src/app/Application.cpp
     src/app/UiCommon.cpp
+    src/app/EditorPanels.cpp
     src/app/GpuTest.cpp
     src/app/GpuNBodyModule.cpp
     src/app/ProjectileModule.cpp

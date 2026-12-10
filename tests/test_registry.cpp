@@ -1,7 +1,9 @@
 // V0 : registre de grandeurs (sans fenêtre).
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 
+#include "physicslab/core/Export.hpp"
 #include "physicslab/core/Registry.hpp"
 
 static int failures = 0;
@@ -46,6 +48,16 @@ int main() {
     forced = true;
     CHECK(!Registry::visible(p, Level::Interesse));   // niveau trop bas
     CHECK(Registry::visible(p, Level::College));
+
+    // export CSV : en-tête, une ligne par point, aller-retour exact d'un double
+    NamedSeries a{"a", {0.0, 0.1}, {1.0, 0.1 + 0.2}};
+    const std::string csv = seriesToCsv({a, NamedSeries{"b", {5.0}, {6.0}}});
+    CHECK(csv.rfind("serie,x,y\n", 0) == 0);
+    CHECK(std::count(csv.begin(), csv.end(), '\n') == 4);
+    const std::size_t pos = csv.find("a,0.10000000000000001,0.30000000000000004");
+    CHECK(pos != std::string::npos);
+    CHECK(std::stod(csv.substr(csv.find("a,0.1") + 2, 19)) == 0.1);
+    CHECK(nearestIndex({0.0, 1.0, 2.0}, 1.4) == 1 && nearestIndex({0.0, 1.0, 2.0}, 1.6) == 2 && nearestIndex({}, 1.0) == -1);
 
     std::printf(failures ? "%d echec(s)\n" : "registre : OK\n", failures);
     return failures ? 1 : 0;
