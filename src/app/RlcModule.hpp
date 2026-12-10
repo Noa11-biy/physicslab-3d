@@ -18,6 +18,8 @@ public:
     const char* title() const override { return "E5 - Circuit RLC : oscillations et résonance"; }
     const char* explanation(Level level) const override;
 
+    Registry* registry() override { return &registry_; }
+
     void reset() override;
     void update(double frameSeconds) override;
 
@@ -29,9 +31,12 @@ public:
     void frameCamera(Camera& camera) const override;
 
 private:
+    void registerQuantities();
     void sample();
     electro::SeriesRlc circuit() const;
     void state(double t, double& q, double& i, double& vSource, double& vL) const;
+
+    Registry registry_;
 
     // paramètres
     double inductanceMilli_ = 10.0;    // mH

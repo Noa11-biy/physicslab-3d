@@ -69,7 +69,28 @@ void drawLane(Renderer& renderer, int lane, double position, const float* color)
 
 }  // namespace
 
-OscillatorModule::OscillatorModule() { reset(); }
+OscillatorModule::OscillatorModule() {
+    registerQuantities();
+    reset();
+}
+
+void OscillatorModule::registerQuantities() {
+    registry_.onChange([this] { reset(); });
+    registry_.addParam({"stiffness", "Ressort", "Raideur k", "Raideur du ressort", "N/m", &stiffness_, 2.0, 60.0, false, true, Level::Vulgarisation, 1});
+    registry_.addParam({"mass", "Ressort", "Masse m", "", "kg", &mass_, 0.2, 10.0, true, true, Level::Interesse, 2});
+    registry_.addParam({"damping", "Ressort", "Frottement c", "Frottement", "kg/s", &damping_, 0.0, 16.0, false, true, Level::Vulgarisation, 2});
+    registry_.addParam({"x0", "Ressort", "Étirement initial", "Étirement initial", "m", &x0_, -3.0, 3.0, false, true, Level::Interesse, 2});
+    registry_.addParam({"v0", "Ressort", "Vitesse initiale", "", "m/s", &v0_, -6.0, 6.0, false, true, Level::Etudiant, 2});
+
+    registry_.addScalar({"t", "Temps", "s", [this] { return time_; }});
+    registry_.addScalar({"omega0", "Pulsation propre", "rad/s", [this] { return problem_.omega0(); }});
+    registry_.addSeries({"x_exact", "Position exacte", "m", seriesGetter(&xExact_)});
+    static const char* const kIds[SolverSet::kCount] = {"euler", "symplectic", "verlet", "rk4", "rk45"};
+    for (int i = 0; i < SolverSet::kCount; ++i) {
+        registry_.addSeries({std::string("x_") + kIds[i], std::string("Position (") + kIds[i] + ")", "m", seriesGetter(&runs_[i].x)});
+        registry_.addSeries({std::string("error_") + kIds[i], std::string("Écart à l'exacte (") + kIds[i] + ")", "m", seriesGetter(&runs_[i].error)});
+    }
+}
 
 const char* OscillatorModule::explanation(Level level) const {
     switch (level) {
@@ -253,13 +274,7 @@ void OscillatorModule::drawControls(const UiContext& ctx) {
 
     pushSliderWidth();
     ImGui::SeparatorText("Ressort");
-    changed |= sliderD(college ? "Raideur k (N/m)" : "Raideur du ressort", &stiffness_, 2.0, 60.0, college ? "%.1f" : "");
-    if (atLeast(level, Level::Interesse))
-        changed |= sliderD("Masse m (kg)", &mass_, 0.2, 10.0, "%.2f", ImGuiSliderFlags_Logarithmic);
-    changed |= sliderD(college ? "Frottement c (kg/s)" : "Frottement", &damping_, 0.0, 16.0, college ? "%.2f" : "");
-    if (atLeast(level, Level::Interesse))
-        changed |= sliderD(college ? "Étirement initial (m)" : "Étirement initial", &x0_, -3.0, 3.0, college ? "%.2f" : "");
-    if (atLeast(level, Level::Etudiant)) changed |= sliderD("Vitesse initiale (m/s)", &v0_, -6.0, 6.0, "%.2f");
+    changed |= drawParams(registry_, level, "Ressort");
     popSliderWidth();
 
     if (lycee) {

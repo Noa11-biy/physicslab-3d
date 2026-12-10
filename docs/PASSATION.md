@@ -272,6 +272,8 @@ module (c'est le souhait de l'utilisateur).
 
 ## 3. Architecture du code
 
+**V2 (branche `v2/editeur`, plan : `docs/V2-plan-editeur.md`)** : `core/Registry.hpp` (V0, 2026-12-10) = registre de grandeurs (`Param` réglable avec niveau minimal et libellé simple, `Scalar`, `SeriesOut`) ; `SimulationModule::registry()` ; `drawParams(registry, level, groupe)` dans `UiCommon` génère les curseurs. Migrés : M2 (groupe « Ressort », sorties x exact et 5 solveurs) et E5 (curseurs R, L, C, source, lecture ; tensions, énergie, f0, Q). Test : `test_registry` (10e test ctest). Les autres modules ont `registry() == nullptr` jusqu'à V6.
+
 ```
 include/physicslab/
   core/        Vec3, Mat3, Quaternion, Constants (SI, CODATA 2022), Level, Solver, World

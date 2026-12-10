@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <array>
+#include <functional>
 #include <memory>
 #include <string>
 #include <vector>
@@ -12,6 +13,7 @@
 #include <implot.h>
 
 #include "physicslab/core/Level.hpp"
+#include "physicslab/core/Registry.hpp"
 #include "physicslab/core/Solver.hpp"
 
 namespace pl {
@@ -57,6 +59,24 @@ struct Series {
         }
     }
 };
+
+// Lecteur d'une Series pour le registre : x et y dans l'ordre du temps (le tampon circulaire est déroulé).
+inline std::function<void(std::vector<double>&, std::vector<double>&)> seriesGetter(const Series* s) {
+    return [s](std::vector<double>& x, std::vector<double>& y) {
+        x.clear();
+        y.clear();
+        const int n = s->size();
+        for (int k = 0; k < n; ++k) {
+            const int j = (s->offset + k) % n;
+            x.push_back(s->x[j]);
+            y.push_back(s->y[j]);
+        }
+    };
+}
+
+// Panneau générique : un curseur par paramètre visible au niveau donné (group vide : tous les groupes).
+// Renvoie vrai si un paramètre « qui redémarre » a changé. À appeler entre pushSliderWidth et popSliderWidth.
+bool drawParams(Registry& registry, Level level, const std::string& group = "");
 
 // Horloge à pas fixe pour les simulations : accumule le temps des images, avance par pas de dt, échantillonne
 // au plus tous les 1/240 s, et raccourcit le dernier pas pour s'arrêter pile à endTime.

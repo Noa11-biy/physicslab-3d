@@ -3,6 +3,7 @@
 #pragma once
 
 #include "physicslab/core/Level.hpp"
+#include "physicslab/core/Registry.hpp"
 #include "physicslab/render/Camera.hpp"
 #include "physicslab/render/Renderer.hpp"
 
@@ -20,6 +21,9 @@ public:
     virtual const char* domain() const { return "Mécanique"; }  // titre de section dans le menu Simulation
     virtual const char* title() const = 0;                // entrée de menu et en-tête du panneau Explication
     virtual const char* explanation(Level level) const = 0;
+
+    // Grandeurs réglables et mesurables (V0 de l'éditeur) ; nullptr tant que le module n'est pas migré.
+    virtual Registry* registry() { return nullptr; }
 
     virtual void reset() = 0;
     virtual void update(double frameSeconds) = 0;         // avance la simulation de la durée d'une image

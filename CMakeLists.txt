@@ -163,6 +163,11 @@ if(PHYSICSLAB_BUILD_TESTS)
     physicslab_warnings(test_dipole)
     add_test(NAME dipole COMMAND test_dipole)
 
+    add_executable(test_registry tests/test_registry.cpp)
+    target_link_libraries(test_registry PRIVATE physicslab_core)
+    physicslab_warnings(test_registry)
+    add_test(NAME registry COMMAND test_registry)
+
     # Test GPU (M7) : exige un pilote OpenGL 4.5 avec compute shaders, donc désactivé par défaut (machines sans écran, intégration continue).
     option(PHYSICSLAB_GPU_TESTS "Ajouter le test GPU (--gpu-test) à ctest" OFF)
     if(PHYSICSLAB_GPU_TESTS)
