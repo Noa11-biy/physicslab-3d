@@ -5,6 +5,7 @@
 #pragma once
 
 #include <algorithm>
+#include <cmath>
 #include <functional>
 #include <optional>
 #include <string>
@@ -21,13 +22,16 @@ struct Param {
     std::string label;        // libellé affiché à partir du niveau Collège (avec l'unité)
     std::string plainLabel;   // libellé avant le Collège ; vide : même libellé, unité et format à tous les niveaux
     std::string unit;
-    double* value = nullptr;
+    double* value = nullptr;                     // le plus simple : un double du module ; sinon getter et setter
     double lo = 0.0, hi = 1.0;
     bool logScale = false;
     bool resets = true;                          // un changement redémarre la simulation
     Level minLevel = Level::Vulgarisation;       // premier niveau où le réglage est offert
     int decimals = 2;
     std::function<bool()> enabled{};             // vide : toujours actif
+    std::function<double()> getter{};            // sinon : lecture et écriture par fonctions (membre int ou float, grandeur dérivée)
+    std::function<void(double)> setter{};
+    bool integer = false;                        // arrondi à l'entier le plus proche à l'écriture
 };
 
 struct Scalar {
@@ -44,6 +48,14 @@ struct SeriesOut {
 class Registry {
 public:
     void addParam(Param p) { params_.push_back(std::move(p)); }
+    // Raccourci pour un réglage sur un double du module. decimals < 0 : notation scientifique.
+    void number(std::string id, std::string group, std::string label, std::string plain, std::string unit, double* v, double lo, double hi,
+                Level minLevel = Level::Vulgarisation, int decimals = 2, bool logScale = false, bool resets = true) {
+        Param p;
+        p.id = std::move(id); p.group = std::move(group); p.label = std::move(label); p.plainLabel = std::move(plain); p.unit = std::move(unit);
+        p.value = v; p.lo = lo; p.hi = hi; p.logScale = logScale; p.resets = resets; p.minLevel = minLevel; p.decimals = decimals;
+        addParam(std::move(p));
+    }
     void addScalar(Scalar s) { scalars_.push_back(std::move(s)); }
     void addSeries(SeriesOut s) { series_.push_back(std::move(s)); }
     void onChange(std::function<void()> f) { onChange_ = std::move(f); }
@@ -51,6 +63,14 @@ public:
     const std::vector<Param>& params() const { return params_; }
     const std::vector<Scalar>& scalars() const { return scalars_; }
     const std::vector<SeriesOut>& series() const { return series_; }
+
+    static double read(const Param& p) { return p.value ? *p.value : p.getter(); }
+    static void write(const Param& p, double v) {
+        v = std::clamp(v, p.lo, p.hi);
+        if (p.integer) v = std::round(v);
+        if (p.value) *p.value = v;
+        else p.setter(v);
+    }
 
     static bool visible(const Param& p, Level level) {
         return atLeast(level, p.minLevel) && (!p.enabled || p.enabled());
@@ -60,7 +80,7 @@ public:
     bool set(const std::string& id, double v) {
         for (Param& p : params_) {
             if (p.id != id) continue;
-            *p.value = std::clamp(v, p.lo, p.hi);
+            write(p, v);
             if (p.resets && onChange_) onChange_();
             return true;
         }
@@ -69,7 +89,7 @@ public:
 
     // Valeur d'un paramètre ou d'une sortie scalaire.
     std::optional<double> get(const std::string& id) const {
-        for (const Param& p : params_) if (p.id == id) return *p.value;
+        for (const Param& p : params_) if (p.id == id) return read(p);
         for (const Scalar& s : scalars_) if (s.id == id) return s.get();
         return std::nullopt;
     }

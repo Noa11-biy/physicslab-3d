@@ -110,7 +110,7 @@ inline std::vector<std::string> applyParams(Registry& registry, const Project& p
 // Réglages actuels du registre, pour enregistrer un projet.
 inline std::vector<std::pair<std::string, double>> currentParams(const Registry& registry) {
     std::vector<std::pair<std::string, double>> v;
-    for (const Param& p : registry.params()) v.emplace_back(p.id, *p.value);
+    for (const Param& p : registry.params()) v.emplace_back(p.id, Registry::read(p));
     return v;
 }
 

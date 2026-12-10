@@ -59,8 +59,14 @@ bool drawParams(Registry& registry, Level level, const std::string& group) {
         std::string label = plain ? p.plainLabel : p.label;
         if (!plain && !p.unit.empty()) label += " (" + p.unit + ")";
         const bool showFormat = college || p.plainLabel.empty();
-        const std::string fmt = showFormat ? strf("%%.%df", p.decimals) : "";
-        if (sliderD(label.c_str(), p.value, p.lo, p.hi, fmt.c_str(), p.logScale ? ImGuiSliderFlags_Logarithmic : 0) && p.resets) restart = true;
+        const std::string fmt = !showFormat ? "" : p.decimals < 0 ? "%.0e" : strf("%%.%df", p.decimals);
+        double v = Registry::read(p);
+        const double before = v;
+        sliderD(label.c_str(), &v, p.lo, p.hi, fmt.c_str(), p.logScale ? ImGuiSliderFlags_Logarithmic : 0);
+        if (v != before) {
+            Registry::write(p, v);
+            if (p.resets) restart = true;
+        }
     }
     return restart;
 }

@@ -9,7 +9,8 @@
 
 namespace pl {
 
-ProjectileModule::ProjectileModule() { reset(); }
+ProjectileModule::ProjectileModule() { registerQuantities();
+    reset(); }
 
 const char* ProjectileModule::explanation(Level level) const {
     switch (level) {
@@ -415,6 +416,26 @@ void ProjectileModule::drawScene(Renderer& renderer, const UiContext& ctx) {
                                            c[0], c[1], c[2]}};
         renderer.draw(Primitive::Points, ball, 11.0f * ctx.uiScale);
     }
+}
+
+void ProjectileModule::registerQuantities() {
+    registry_.onChange([this] { reset(); });
+    registry_.number("speed", "Lancer", "Vitesse", "Force du lancer", "m/s", &speed_, 1.0, 30.0, Level::Vulgarisation, 1, false, true);
+    registry_.number("angle", "Lancer", "Angle", "", "deg", &angleDeg_, 5.0, 85.0, Level::Interesse, 0, false, true);
+    registry_.number("g", "Lancer", "Pesanteur g", "", "m/s²", &gravity_, 0.5, 30.0, Level::College, 2, false, true);
+    registry_.number("mass", "Lancer", "Masse", "", "kg", &mass_, 0.1, 20.0, Level::College, 1, true, true);
+    registry_.number("height", "Lancer", "Hauteur initiale", "", "m", &height_, 0.0, 20.0, Level::Lycee, 1, false, true);
+    registry_.number("drag", "Lancer", "Frottement b", "Résistance de l'air", "kg/s", &drag_, 0.0, 3.0, Level::Vulgarisation, 2, false, true);
+    registry_.number("dt", "Calcul", "Pas de calcul dt", "", "s", &dt_, 0.001, 0.1, Level::College, 3, true, true);
+    registry_.number("relTol", "Calcul", "Tolérance relative RK45", "", "", &relTol_, 1e-12, 0.001, Level::Chercheur, -1, true, true);
+    registry_.number("timescale", "Temps", "Vitesse du temps", "", "", &timeScale_, 0.05, 2.0, Level::Interesse, 2, true, false);
+    registry_.addScalar({"t", "Temps", "s", [this] { return runs_[0].world.time; }});
+    registry_.addScalar({"x", "Position x (RK4)", "m", [this] { return runs_[SolverSet::kRK4].world.particles[0].position.x; }});
+    registry_.addScalar({"y", "Position y (RK4)", "m", [this] { return runs_[SolverSet::kRK4].world.particles[0].position.y; }});
+    registry_.addSeries({"y_exact", "Hauteur exacte", "m", seriesGetter(&refY_)});
+    addSolverSeries(registry_, "y", "Hauteur", "m", [this](int k) { return &runs_[k].y; });
+    addSolverSeries(registry_, "pos_error", "Écart de position", "m", [this](int k) { return &runs_[k].posError; });
+    addSolverSeries(registry_, "energy_error", "Écart d'énergie", "", [this](int k) { return &runs_[k].energyError; });
 }
 
 }  // namespace pl

@@ -154,4 +154,13 @@ private:
     RK45* rk45_ = nullptr;
 };
 
+inline const char* const kSolverIds[SolverSet::kCount] = {"euler", "symplectic", "verlet", "rk4", "rk45"};
+
+// Une courbe du registre par solveur : id_euler, id_rk4… `get(i)` renvoie la Series du solveur i.
+template <class Get>
+void addSolverSeries(Registry& registry, const std::string& id, const std::string& label, const std::string& unit, Get get) {
+    for (int i = 0; i < SolverSet::kCount; ++i)
+        registry.addSeries({id + "_" + kSolverIds[i], label + " (" + kSolverIds[i] + ")", unit, seriesGetter(get(i))});
+}
+
 }  // namespace pl
