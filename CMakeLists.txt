@@ -32,6 +32,7 @@ add_library(physicslab_core STATIC
     src/core/Solver.cpp
     src/core/Events.cpp
     src/core/World.cpp
+    src/core/BlockDiagram.cpp
     src/mechanics/Projectile.cpp
     src/mechanics/Oscillator.cpp
     src/mechanics/Pendulum.cpp
@@ -86,6 +87,7 @@ add_executable(physicslab
     src/app/EditorPanels.cpp
     src/app/ProjectRunner.cpp
     src/app/SceneModule.cpp
+    src/app/BlockDiagramModule.cpp
     src/app/GpuTest.cpp
     src/app/GpuNBodyModule.cpp
     src/app/ProjectileModule.cpp
@@ -182,6 +184,11 @@ if(PHYSICSLAB_BUILD_TESTS)
     physicslab_warnings(test_scene)
     add_test(NAME scene COMMAND test_scene)
 
+    add_executable(test_blocks tests/test_blocks.cpp)
+    target_link_libraries(test_blocks PRIVATE physicslab_core)
+    physicslab_warnings(test_blocks)
+    add_test(NAME blocks COMMAND test_blocks)
+
     add_executable(test_camera tests/test_camera.cpp)
     target_link_libraries(test_camera PRIVATE physicslab_render)
     physicslab_warnings(test_camera)
@@ -198,6 +205,8 @@ if(PHYSICSLAB_BUILD_TESTS)
     set_tests_properties(run_ordre PROPERTIES PASS_REGULAR_EXPRESSION "3 mesure\\(s\\), 2 tableau")
     add_test(NAME run_huit COMMAND physicslab --run ${CMAKE_SOURCE_DIR}/tests/projects/scene_huit.json --export ${CMAKE_BINARY_DIR}/run_huit)
     set_tests_properties(run_huit PROPERTIES PASS_REGULAR_EXPRESSION "5 mesure\\(s\\), 1 tableau")
+    add_test(NAME run_blocs COMMAND physicslab --run ${CMAKE_SOURCE_DIR}/tests/projects/blocs_ressort.json --export ${CMAKE_BINARY_DIR}/run_blocs)
+    set_tests_properties(run_blocs PROPERTIES PASS_REGULAR_EXPRESSION "3 mesure\\(s\\), 0 tableau")
     set_tests_properties(run_rlc PROPERTIES PASS_REGULAR_EXPRESSION "2 courbe\\(s\\), 5 mesure\\(s\\), 0 tableau")
 
     # Test GPU (M7) : exige un pilote OpenGL 4.5 avec compute shaders, donc désactivé par défaut (machines sans écran, intégration continue).

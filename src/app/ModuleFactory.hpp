@@ -7,7 +7,7 @@
 
 namespace pl {
 
-inline constexpr int kModuleCount = 26;
+inline constexpr int kModuleCount = 27;
 
 // Les modules qui créent des objets OpenGL dès leur construction (N corps GPU, cuve, Young, acoustique, Coulomb) : pas de mode sans fenêtre.
 bool moduleNeedsGl(int sim);

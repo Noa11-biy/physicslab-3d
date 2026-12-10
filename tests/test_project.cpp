@@ -27,7 +27,7 @@ int main() {
     CHECK(p.sim == 24 && p.level == 0 && p.frames == 600 && p.params.size() == 2 && p.params[1].second == 10.5 && p.series[0] == "vC");
     Project bad;
     CHECK(!parseProject("{\"params\": {}}", bad, err));                          // sim manque
-    CHECK(!parseProject("{\"sim\": 27}", bad, err));
+    CHECK(!parseProject("{\"sim\": 28}", bad, err));
     CHECK(!parseProject("{\"sim\": 2, \"level\": 9}", bad, err));
     CHECK(!parseProject("{\"sim\": 2, \"frames\": 0}", bad, err));
     CHECK(!parseProject("{\"sim\": 2, \"params\": {\"R\": \"a\"}}", bad, err));
@@ -41,6 +41,17 @@ int main() {
     Project q;
     CHECK(parseProject(projectToJson(p), q, err));
     CHECK(q.sim == 24 && q.level == 5 && q.frame == p.frame && q.params == p.params && q.series == p.series && q.scalars == p.scalars && q.tables == p.tables);
+
+    // diagramme de blocs dans le projet : lecture, aller-retour, refus d'un fil invalide
+    {
+        Project d;
+        const std::string text = "{\"sim\": 27, \"diagram\": {\"blocks\": [{\"type\": \"const\", \"id\": 1, \"p\": [2]}, {\"type\": \"scope\", \"id\": 2}], \"wires\": [{\"from\": 1, \"to\": 2, \"port\": 0}]}}";
+        CHECK(parseProject(text, d, err) && d.hasDiagram && d.diagram.blocks.size() == 2 && d.diagram.wires.size() == 1);
+        Project r;
+        CHECK(parseProject(projectToJson(d), r, err) && r.hasDiagram && r.diagram.blocks[0].p[0] == 2.0 && r.diagram.wires[0].to == 2);
+        Project bad2;
+        CHECK(!parseProject("{\"sim\": 27, \"diagram\": {\"blocks\": [{\"type\": \"scope\", \"id\": 1}], \"wires\": [{\"from\": 1, \"to\": 1, \"port\": 0}]}}", bad2, err));
+    }
 
     // application aux réglages d'un registre
     double r = 10.0, l = 1.0;

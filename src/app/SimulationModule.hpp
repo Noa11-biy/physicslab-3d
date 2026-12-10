@@ -4,6 +4,7 @@
 
 #include "physicslab/core/Level.hpp"
 #include "physicslab/core/Registry.hpp"
+#include "physicslab/core/BlockDiagram.hpp"
 #include "physicslab/core/Scene.hpp"
 #include "physicslab/render/Camera.hpp"
 #include "physicslab/render/Renderer.hpp"
@@ -39,7 +40,11 @@ public:
     virtual Registry* registry() { return nullptr; }
     // V3 : modules dont l'utilisateur édite les particules (éditeur de scène) ; nullptr pour les autres.
     virtual Scene* scene() { return nullptr; }
-    virtual void sceneEdited() {}   // à appeler après une modification de *scene() faite hors du module (ouverture d'un projet)
+    virtual void sceneEdited() {}
+    // V4 : modules à diagramme de blocs ; drawExtraWindows ouvre les fenêtres propres du module (éditeur de diagramme).
+    virtual BlockDiagram* diagram() { return nullptr; }
+    virtual void diagramEdited() {}
+    virtual void drawExtraWindows(const UiContext&) {}   // à appeler après une modification de *scene() faite hors du module (ouverture d'un projet)
 
     virtual void reset() = 0;
     virtual void update(double frameSeconds) = 0;         // avance la simulation de la durée d'une image

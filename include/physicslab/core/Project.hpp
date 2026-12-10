@@ -9,19 +9,22 @@
 #include <vector>
 
 #include "physicslab/core/Json.hpp"
+#include "physicslab/core/BlockDiagram.hpp"
 #include "physicslab/core/Registry.hpp"
 #include "physicslab/core/Scene.hpp"
 
 namespace pl {
 
 struct Project {
-    int sim = 0;                                        // numéro de --sim (1..26)
+    int sim = 0;                                        // numéro de --sim (1..27)
     int level = 0;                                      // 1..6 ; 0 : non précisé
     std::vector<std::pair<std::string, double>> params;  // identifiants du registre
     int frames = 600;                                   // mode sans fenêtre : nombre d'images simulées
     double frame = 1.0 / 60.0;                          // durée d'une image (s)
     bool hasScene = false;                              // V3 : particules de l'éditeur de scène
     Scene scene;
+    bool hasDiagram = false;                            // V4 : diagramme de blocs
+    BlockDiagram diagram;
     std::vector<std::string> series, scalars, tables;   // grandeurs à exporter
 };
 
@@ -50,7 +53,7 @@ inline bool parseProject(const std::string& text, Project& out, std::string& err
     if (!number(j.find("sim"), "sim", sim) || !number(j.find("level"), "level", level) || !number(j.find("frames"), "frames", frames) ||
         !number(j.find("frame"), "frame", frame))
         return false;
-    if (sim < 1 || sim > 26 || sim != std::floor(sim)) { error = "« sim » doit être un entier de 1 à 26"; return false; }
+    if (sim < 1 || sim > 27 || sim != std::floor(sim)) { error = "« sim » doit être un entier de 1 à 27"; return false; }
     if (level != 0 && (level < 1 || level > 6 || level != std::floor(level))) { error = "« level » doit être un entier de 1 à 6"; return false; }
     if (frames < 1 || frames > 10000000 || frames != std::floor(frames)) { error = "« frames » doit être un entier positif"; return false; }
     if (!(frame > 0.0 && frame <= 1.0)) { error = "« frame » doit être dans ]0, 1] s"; return false; }
@@ -68,6 +71,10 @@ inline bool parseProject(const std::string& text, Project& out, std::string& err
     if (const Json* sc = j.find("scene")) {
         if (!sceneFromJson(*sc, out.scene, error)) return false;
         out.hasScene = true;
+    }
+    if (const Json* dg = j.find("diagram")) {
+        if (!diagramFromJson(*dg, out.diagram, error)) return false;
+        out.hasDiagram = true;
     }
     return names(j.find("series"), "series", out.series) && names(j.find("scalars"), "scalars", out.scalars) &&
            names(j.find("tables"), "tables", out.tables);
@@ -102,6 +109,7 @@ inline std::string projectToJson(const Project& p) {
     }
     s += "},\n";
     if (p.hasScene) s += "  \"scene\": " + sceneToJson(p.scene) + ",\n";
+    if (p.hasDiagram) s += "  \"diagram\": " + diagramToJson(p.diagram) + ",\n";
     s += "  \"frames\": " + std::to_string(p.frames) + ",\n";
     std::snprintf(buf, sizeof buf, "%.17g", p.frame);
     s += std::string("  \"frame\": ") + buf + ",\n";

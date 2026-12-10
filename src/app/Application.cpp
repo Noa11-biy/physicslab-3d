@@ -23,6 +23,7 @@
 #include "DispersionModule.hpp"
 #include "EditorPanels.hpp"
 #include "ModuleFactory.hpp"
+#include "BlockDiagramModule.hpp"
 #include "SceneModule.hpp"
 #include "physicslab/core/Project.hpp"
 #include "DoublePendulumModule.hpp"
@@ -240,6 +241,10 @@ void App::saveProject(const std::string& path) {
         p.hasScene = true;
         p.scene = *sc;
     }
+    if (BlockDiagram* dg = modules_[active_]->diagram()) {
+        p.hasDiagram = true;
+        p.diagram = *dg;
+    }
     std::ofstream f(path, std::ios::binary);
     if (!f) { projectStatus_ = "Impossible d'écrire " + path; return; }
     f << projectToJson(p);
@@ -262,6 +267,12 @@ void App::openProject(const std::string& path) {
         if (Scene* sc = modules_[active_]->scene()) {
             sc->particles = p.scene.particles;
             modules_[active_]->sceneEdited();
+        }
+    }
+    if (p.hasDiagram) {
+        if (BlockDiagram* dg = modules_[active_]->diagram()) {
+            *dg = p.diagram;
+            modules_[active_]->diagramEdited();
         }
     }
     const std::vector<std::string> unknown = applyParams(*reg, p);
@@ -376,6 +387,8 @@ void App::buildUi() {
             ImGui::End();
         }
     }
+
+    sim.drawExtraWindows(ctx);
 
     if (sim.hasAnalysis(ctx)) {
         ImGui::Begin("Analyse");
@@ -522,6 +535,7 @@ std::unique_ptr<SimulationModule> makeModule(int sim) {
         case 24: return std::make_unique<RlcModule>();
         case 25: return std::make_unique<DipoleModule>();
         case 26: return std::make_unique<SceneModule>();
+        case 27: return std::make_unique<BlockDiagramModule>();
         default: return nullptr;
     }
 }

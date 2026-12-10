@@ -75,6 +75,8 @@ public:
     void addScalar(Scalar s) { scalars_.push_back(std::move(s)); }
     void addSeries(SeriesOut s) { series_.push_back(std::move(s)); }
     void addTable(Table t) { tables_.push_back(std::move(t)); }
+    // Vide les grandeurs déclarées (la fonction onChange est conservée) : pour les modules dont la liste change (diagramme de blocs).
+    void clear() { params_.clear(); scalars_.clear(); series_.clear(); tables_.clear(); }
     void onChange(std::function<void()> f) { onChange_ = std::move(f); }
 
     const std::vector<Param>& params() const { return params_; }

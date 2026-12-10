@@ -44,6 +44,15 @@ int runProjectFile(const std::string& projectPath, const std::string& outDir) {
         scene->particles = project.scene.particles;
         module->sceneEdited();
     }
+    if (project.hasDiagram) {
+        BlockDiagram* diagram = module->diagram();
+        if (!diagram) {
+            std::fprintf(stderr, "La simulation %d n'a pas de diagramme de blocs.\n", project.sim);
+            return 2;
+        }
+        *diagram = project.diagram;
+        module->diagramEdited();
+    }
     const std::vector<std::string> unknown = applyParams(*registry, project);
     if (!unknown.empty()) {
         for (const std::string& id : unknown) std::fprintf(stderr, "Paramètre inconnu : %s\n", id.c_str());
