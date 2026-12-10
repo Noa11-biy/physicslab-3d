@@ -1,8 +1,10 @@
 node_modules/
 img/
 img-ondes/
+img-electro/
 data/
 data-ondes/
+data-electro/
 pg/
 *.docx
 *.pdf
@@ -10,3 +12,5 @@ pages*.json
 headings*.json
 sheet_*.png
 package-lock.json
+figdata_electro.exe
+figdata_ondes.exe

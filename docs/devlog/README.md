@@ -1,6 +1,6 @@
 # Devlog du domaine Mécanique (M0 à M7)
 
-> Le devlog couvre deux domaines : **Mécanique** (ce fichier) et **Ondes**, O0 à O5, dans [Ondes.md](Ondes.md).
+> Le devlog couvre trois domaines : **Mécanique** (ce fichier), **Ondes**, O0 à O5, dans [Ondes.md](Ondes.md), et **Électrodynamique**, E0 à E6, dans [Electrodynamique.md](Electrodynamique.md).
 
 Journal de développement de PhysicsLab 3D pour tout le domaine **Mécanique**, écrit en fin de domaine (2026-10-09). Un fichier par module ; ce fichier donne la vue d'ensemble, la méthode, ce que les mesures ont **corrigé**, et comment tout revérifier.
 

@@ -48,13 +48,20 @@ add_library(physicslab_core STATIC
     src/waves/String.cpp
     src/waves/Dispersion.cpp
     src/waves/Diffraction.cpp
-    src/waves/Acoustics.cpp)
+    src/waves/Acoustics.cpp
+    src/electro/Lorentz.cpp
+    src/electro/Bottle.cpp
+    src/electro/Poisson.cpp
+    src/electro/Coulomb.cpp
+    src/electro/BiotSavart.cpp
+    src/electro/Fdtd.cpp
+    src/electro/Rlc.cpp)
 target_include_directories(physicslab_core PUBLIC include)
 physicslab_warnings(physicslab_core)
 # Les boucles de grille des ondes (O0 à O5) sont 10 fois trop lentes sans optimisation : même en Debug, ces fichiers sont compilés en -O2
 # (les assert restent actifs, NDEBUG n'est pas défini). Sans cela test_waves dépassait la minute.
 if(NOT MSVC)
-    set_source_files_properties(src/waves/Wave.cpp src/waves/Acoustics.cpp src/waves/Diffraction.cpp src/waves/Fft.cpp
+    set_source_files_properties(src/waves/Wave.cpp src/waves/Acoustics.cpp src/waves/Diffraction.cpp src/waves/Fft.cpp src/electro/Poisson.cpp src/electro/Coulomb.cpp src/electro/BiotSavart.cpp src/electro/Fdtd.cpp
         PROPERTIES COMPILE_OPTIONS "$<$<CONFIG:Debug>:-O2>")
 endif()
 
@@ -92,7 +99,15 @@ add_executable(physicslab
     src/app/DispersionModule.cpp
     src/app/WaveTankModule.cpp
     src/app/YoungModule.cpp
-    src/app/AcousticsModule.cpp)
+    src/app/AcousticsModule.cpp
+    src/app/LorentzModule.cpp
+    src/app/BottleModule.cpp
+    src/app/PoissonModule.cpp
+    src/app/CoulombModule.cpp
+    src/app/CoilsModule.cpp
+    src/app/FdtdModule.cpp
+    src/app/RlcModule.cpp
+    src/app/DipoleModule.cpp)
 target_link_libraries(physicslab PRIVATE physicslab_core physicslab_render glfw imgui implot)
 target_compile_definitions(physicslab PRIVATE
     PHYSICSLAB_SHADER_DIR="${CMAKE_SOURCE_DIR}/shaders")
@@ -111,6 +126,42 @@ if(PHYSICSLAB_BUILD_TESTS)
     target_link_libraries(test_waves PRIVATE physicslab_core)
     physicslab_warnings(test_waves)
     add_test(NAME waves COMMAND test_waves)
+
+    # Électrodynamique : même principe.
+    add_executable(test_electro tests/test_electro.cpp)
+    target_link_libraries(test_electro PRIVATE physicslab_core)
+    physicslab_warnings(test_electro)
+    add_test(NAME electro COMMAND test_electro)
+
+    add_executable(test_poisson tests/test_poisson.cpp)
+    target_link_libraries(test_poisson PRIVATE physicslab_core)
+    physicslab_warnings(test_poisson)
+    add_test(NAME poisson COMMAND test_poisson)
+
+    add_executable(test_coulomb tests/test_coulomb.cpp)
+    target_link_libraries(test_coulomb PRIVATE physicslab_core)
+    physicslab_warnings(test_coulomb)
+    add_test(NAME coulomb COMMAND test_coulomb)
+
+    add_executable(test_biot tests/test_biot.cpp)
+    target_link_libraries(test_biot PRIVATE physicslab_core)
+    physicslab_warnings(test_biot)
+    add_test(NAME biot COMMAND test_biot)
+
+    add_executable(test_fdtd tests/test_fdtd.cpp)
+    target_link_libraries(test_fdtd PRIVATE physicslab_core)
+    physicslab_warnings(test_fdtd)
+    add_test(NAME fdtd COMMAND test_fdtd)
+
+    add_executable(test_rlc tests/test_rlc.cpp)
+    target_link_libraries(test_rlc PRIVATE physicslab_core)
+    physicslab_warnings(test_rlc)
+    add_test(NAME rlc COMMAND test_rlc)
+
+    add_executable(test_dipole tests/test_dipole.cpp)
+    target_link_libraries(test_dipole PRIVATE physicslab_core)
+    physicslab_warnings(test_dipole)
+    add_test(NAME dipole COMMAND test_dipole)
 
     # Test GPU (M7) : exige un pilote OpenGL 4.5 avec compute shaders, donc désactivé par défaut (machines sans écran, intégration continue).
     option(PHYSICSLAB_GPU_TESTS "Ajouter le test GPU (--gpu-test) à ctest" OFF)

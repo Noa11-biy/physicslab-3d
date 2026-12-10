@@ -205,9 +205,9 @@ pre.prompt { margin: 0; padding: 0.9rem 1rem; background: var(--bg); border: 1px
 <body>
 <div class="wrap">
   <header class="head">
-    <div class="eyebrow">PhysicsLab 3D · fin des domaines Mécanique et Ondes</div>
+    <div class="eyebrow">PhysicsLab 3D · fin des domaines Mécanique, Ondes et Électrodynamique</div>
     <h1>Roue des domaines</h1>
-    <p class="lead">Neuf domaines, dans l'ordre prévu au départ. Clique sur un secteur pour voir ce qu'il demande, ce qui est déjà prêt et comment on vérifie le résultat. Deux domaines sont terminés, la Mécanique et les Ondes. Le domaine proposé en premier est <strong>l'Électrodynamique</strong>.</p>
+    <p class="lead">Neuf domaines, dans l'ordre prévu au départ. Clique sur un secteur pour voir ce qu'il demande, ce qui est déjà prêt et comment on vérifie le résultat. Trois domaines sont terminés : la Mécanique, les Ondes et l'Électrodynamique. Le domaine proposé en premier est <strong>la Thermodynamique</strong>.</p>
   </header>
 
   <section class="stage" aria-label="Choix du prochain domaine">
@@ -233,6 +233,7 @@ pre.prompt { margin: 0; padding: 0.9rem 1rem; background: var(--bg); border: 1px
     <p>La difficulté et le nombre de modules sont des estimations, à confirmer par la feuille de route courte de chaque domaine avant de coder.</p>
     <p>Les valeurs de référence viennent de la littérature, certaines de mémoire. Aucune n'est une mesure du logiciel : chacune sera revérifiée au moment d'écrire le module correspondant.</p>
     <p>À prévoir plus tard : une notice d'utilisation du logiciel (comment il marche, panneau par panneau). Elle n'est pas encore écrite.</p>
+    <p>Après l'Électrodynamique, une V2 est décidée (2026-12-10) : un environnement façon Unreal Engine et MATLAB autour du cœur existant, où les modules actuels deviennent des réglages par défaut.</p>
   </footer>
 </div>
 
@@ -240,7 +241,7 @@ pre.prompt { margin: 0; padding: 0.9rem 1rem; background: var(--bg); border: 1px
 (function () {
   "use strict";
 
-  var START = "Reprends le projet PhysicsLab 3D dans ce dossier. Lis d'abord `docs/PASSATION.md` en entier (rôle, règles, état, architecture, pièges), puis `README.md`. Vérifie que ça compile et que les tests passent (section 5, y compris `--gpu-test`). La Mécanique (M0 à M7, tag `mecanique-1`) et les Ondes (O0 à O5, branche `module/ondes`) sont terminées ; les devlogs (`docs/devlog/`) et les cours (`docs/cours/`) sont dans le dépôt. Vérifie avec `git branch --show-current` si les Ondes sont déjà fusionnées dans `main` (tag `ondes-1`). Présente-moi la feuille de route courte du domaine « %N » (concepts, équations, difficultés, simulations, cas de référence) avant de coder. Réponses courtes, en français.";
+  var START = "Reprends le projet PhysicsLab 3D dans ce dossier. Lis d'abord `docs/PASSATION.md` en entier (rôle, règles, état, architecture, pièges), puis `README.md`. Vérifie que ça compile et que les tests passent (section 5, y compris `--gpu-test`). La Mécanique (M0 à M7, tag `mecanique-1`), les Ondes (O0 à O5, tag `ondes-1`) et l'Électrodynamique (E0 à E6, branche `module/electrodynamique`) sont terminées ; les devlogs (`docs/devlog/`) et les cours (`docs/cours/`) sont dans le dépôt. Vérifie avec `git branch --show-current` et `git tag` si l'Électrodynamique est déjà fusionnée dans `main` (tag `electrodynamique-1`). Présente-moi la feuille de route courte du domaine « %N » (concepts, équations, difficultés, simulations, cas de référence) avant de coder. Réponses courtes, en français.";
 
   /* ---------------------------------------------------------------- données */
   var D = [
@@ -288,7 +289,7 @@ pre.prompt { margin: 0; padding: 0.9rem 1rem; background: var(--bg); border: 1px
       deps: ["mecanique"]
     },
     {
-      id: "thermo", h: 18, state: "todo", lines: ["Thermo-", "dynamique"], name: "Thermodynamique",
+      id: "thermo", h: 18, state: "next", lines: ["Thermo-", "dynamique"], name: "Thermodynamique",
       pitch: "Un très grand nombre de particules dont on ne regarde que la moyenne : température, pression, entropie.",
       diff: 3, mods: "≈ 6", also: ["Solide", "Cryogénie"], deps: ["mecanique", "ondes"],
       why: "Le gaz parfait se simule avec ce qui existe déjà : des particules, des chocs (M5) et un calcul de forces sur GPU (M7). C'est aussi le domaine où l'on voit pourquoi le temps a un sens, avec le chaos de la Mécanique en arrière-plan.",
@@ -297,7 +298,9 @@ pre.prompt { margin: 0; padding: 0.9rem 1rem; background: var(--bg); border: 1px
         "Calcul de forces sur GPU (M7), avec une force de Lennard-Jones à la place de la gravité",
         "Verlet, qui garde bien l'énergie sur de longues durées (M1)",
         "Chaos et exposant de Lyapunov (M3) : la perte de mémoire des conditions initiales",
-        "Grilles des Ondes, pour l'équation de la chaleur"
+        "Grilles des Ondes et solveurs de Poisson de l'Électrodynamique (relaxation, multigrille) : l'équation de la chaleur en régime permanent est la même équation",
+        "Méthode de Boris et Verlet des vitesses : conservation de l'énergie sur de longues durées, pour la dynamique moléculaire",
+        "Boucle de mesure déjà éprouvée : valeur de référence vérifiée sur alphaXiv, mesure contre la formule, piège documenté"
       ],
       build: [
         "Listes de voisins par cellules, pour passer de N² à N interactions",
@@ -314,33 +317,27 @@ pre.prompt { margin: 0; padding: 0.9rem 1rem; background: var(--bg); border: 1px
       ]
     },
     {
-      id: "electro", h: 285, state: "next", lines: ["Électro-", "dynamique"], name: "Électrodynamique",
-      pitch: "Charges, champs électriques et magnétiques, et la lumière comme onde électromagnétique.",
-      diff: 4, mods: "≈ 7", also: ["Magnétisme", "Électronique"], deps: ["mecanique", "ondes"],
-      why: "Deux idées nouvelles seulement : la force de Lorentz sur des particules et les équations de Maxwell sur une grille. Les Ondes ont fourni la grille, l'équation d'onde, le calcul sur GPU, les sources, les écrans et les mesures (FFT, détection synchrone). La force de Coulomb a la même forme que la gravité : le N-corps GPU se réutilise presque tel quel, avec des charges de signes opposés. Et l'optique (la lumière qui passe par deux fentes) prolonge directement le chapitre de Young.",
-      reuse: [
-        "N-corps sur GPU : la force en 1/r² de Coulomb ressemble à celle de la gravité (M4, M7)",
-        "Grille, schéma saute-mouton et compute shader des Ondes (O0 à O4), qui deviennent la méthode FDTD",
-        "Écran à fentes, source en ligne, détection synchrone, FFT (O4) : l'optique de Young et la diffraction à retrouver avec de vraies ondes électromagnétiques",
-        "Phase de la grille et formules de dispersion (O2, O4) : savoir ce que la grille ajoute avant de se fier à un résultat",
-        "Circuit RLC : même équation que le ressort amorti forcé (M2)"
+      id: "electro", h: 285, state: "done", lines: ["Électro-", "dynamique"], name: "Électrodynamique",
+      pitch: "Huit simulations, de E0 à E6 : de la charge qui tourne dans un champ jusqu\'à l\'antenne qui rayonne. Le même cœur de calcul y sert partout : le circuit RLC est le ressort de la Mécanique, le champ de Coulomb passe par le shader de gravitation, la FDTD reprend la dispersion de la grille des Ondes.",
+      also: ["Magnétisme", "Électronique"],
+      delivered: [
+        "Force de Lorentz et méthode de Boris contre Euler et RK4 : l\'énergie parfaite mais la phase décalée (E0)",
+        "Bouteille magnétique : moment magnétique, cône de perte à 0,2933 pour 0,2929, rebond harmonique à 0,01 % (E1)",
+        "Équation de Poisson : Jacobi, Gauss-Seidel, SOR, multigrille mesurés contre leur théorie, loi de Gauss (E2)",
+        "Charges libres : orbite de Bohr, diffusion de Rutherford à 4e-4, plasma jusqu\'à 4000 charges, champ sur GPU par le shader de gravitation (E2b)",
+        "Biot-Savart : polygones d\'ordre 2 et 4, Helmholtz 0,715542, solénoïde, paire de Maxwell, lignes de champ (E3)",
+        "FDTD de Yee 1D et 2D, interface de Fresnel (r = -0,33355), couche absorbante PML (E4)",
+        "Circuit RLC : résonance, facteur de qualité, bande passante R/L à 1e-12, expérience publiée (E5)",
+        "Dipôle oscillant en FDTD à symétrie de révolution : puissance à 1,0019, loi en ω⁴ (pente 3,995), diagramme sin²θ (E6)"
       ],
-      build: [
-        "Frontière parfaitement absorbante (PML) : l'éponge d'O0 réfléchit les grandes longueurs d'onde (mesuré en O0 et O5), ce qui fausserait antennes et diffraction",
-        "Intégrateur de Boris, qui garde l'énergie d'une rotation dans un champ magnétique",
-        "Résolution de l'équation de Poisson (relaxation, puis multigrille)",
-        "Grille de Yee et méthode FDTD pour les équations de Maxwell",
-        "Champs de vecteurs en 3D : flèches et lignes de champ",
-        "Loi de Biot et Savart"
+      todo: [
+        { ok: true, t: "Devlog complet, un fichier par module (docs/devlog/Electrodynamique.md)" },
+        { ok: true, t: "Cours en Word et PDF, 70 pages, 48 exercices corrigés (docs/cours/)" },
+        { ok: true, t: "Roue des domaines (cette page)" },
+        { ok: false, t: "Prompt de reprise court et copie de la passation dans le vault : à faire à la suite" },
+        { ok: false, t: "Merge de module/electrodynamique dans main, puis tag electrodynamique-1 : en attente de l\'accord de l\'utilisateur (le dépôt est public)" }
       ],
-      sims: [
-        ["Particule dans un champ magnétique uniforme", "rayon r = m·v⊥ / (|q|·B), pulsation ω = |q|·B / m"],
-        ["Dérive E×B", "vitesse de dérive v = E / B"],
-        ["Bobines de Helmholtz", "champ au centre B = (4/5)^(3/2) · μ0·N·I / R ≈ 0,716 · μ0·N·I / R"],
-        ["Onde électromagnétique en FDTD", "vitesse c = 1 / √(ε0·μ0) ; réflexion et transmission à une interface"],
-        ["Circuit RLC", "pulsation propre 1 / √(L·C), facteur de qualité Q"],
-        ["Rayonnement d'un dipôle oscillant", "puissance rayonnée proportionnelle à ω⁴"]
-      ]
+      deps: ["mecanique", "ondes"]
     },
     {
       id: "fluides", h: 198, state: "todo", lines: ["Fluides"], name: "Fluides",
@@ -474,11 +471,11 @@ pre.prompt { margin: 0; padding: 0.9rem 1rem; background: var(--bg); border: 1px
   ];
 
   var SHORT = [
-    { h: 172, f: "Prolonge les Ondes", t: "Frontière absorbante parfaite (PML)", p: "La dette principale du domaine Ondes : l'éponge réfléchit les grandes longueurs d'onde (fondamental d'un tuyau faussé, tuyau à bride non validé). Un module court qui débloque ces deux cas et sert ensuite à l'électromagnétisme." },
-    { h: 18, f: "Ouvre la Thermodynamique", t: "Dynamique moléculaire (Lennard-Jones)", p: "Le calcul de forces GPU de M7 et le Verlet de M1 suffisent pour commencer sans attendre : il faut changer la force et ajouter des listes de voisins." },
-    { h: 215, f: "Prolonge la Mécanique", t: "Attracteur de Lorenz", p: "Une suite naturelle du pendule double chaotique : trois équations, le RK4 déjà écrit, et un résultat très visuel à mesurer avec l'exposant de Lyapunov." },
-    { h: 285, f: "Ouvre l'Électrodynamique", t: "Circuit RLC", p: "Même équation que le ressort amorti forcé de M2 : inductance, résistance et capacité remplacent masse, frottement et raideur. Un module court." },
-    { h: 38, f: "Ouvre la Relativité", t: "Précession relativiste de Mercure", p: "Kepler (M4a) calcule déjà une précession numérique. Ajouter le terme relativiste donne un premier pont vers la Relativité générale." }
+    { h: 172, f: "Prolonge les Ondes", t: "Frontière absorbante parfaite (PML) pour l\'équation d\'onde", p: "La PML de Maxwell existe depuis E4 (champs séparés, réflexion mesurée contre la formule) : l\'adapter à l\'équation d\'onde scalaire règle la dette principale du domaine Ondes (fondamental du tuyau faussé par l\'éponge, tuyau à bride non validé)." },
+    { h: 18, f: "Ouvre la Thermodynamique", t: "Dynamique moléculaire (Lennard-Jones)", p: "Le calcul de forces GPU de M7, le Verlet de M1 et le champ de Coulomb de E2b suffisent pour commencer sans attendre : il faut changer la force et ajouter des listes de voisins." },
+    { h: 215, f: "Prolonge la Mécanique", t: "Attracteur de Lorenz", p: "Une suite naturelle du pendule double chaotique : trois équations, le RK4 déjà écrit, et un résultat très visuel à mesurer avec l\'exposant de Lyapunov." },
+    { h: 285, f: "Prolonge l\'Électrodynamique", t: "Charges libres entièrement sur GPU", p: "Le champ de Coulomb est déjà calculé par le GPU en float à 1e-6 près ; il manque un pas de temps complet sur la carte graphique (le noyau de M7 suppose que l\'accélération est le champ, sans le facteur q/m)." },
+    { h: 38, f: "Ouvre la Relativité", t: "Précession relativiste de Mercure", p: "Kepler (M4a) calcule déjà une précession numérique, et E2b a montré que Rutherford est du Kepler. Ajouter le terme relativiste donne un premier pont vers la Relativité générale." }
   ];
 
   var byId = {};
@@ -707,7 +704,7 @@ pre.prompt { margin: 0; padding: 0.9rem 1rem; background: var(--bg); border: 1px
   }).join("");
 
   /* ---------------------------------------------------------------- départ */
-  var first = "electro";
+  var first = "thermo";
   try {
     var hash = (location.hash || "").replace("#", "");
     if (byId[hash]) first = hash;

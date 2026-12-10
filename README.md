@@ -33,7 +33,7 @@ cmake -S . -B build -G Ninja
 cmake --build build
 ctest --test-dir build --output-on-failure   # tests de validation
 ./build/physicslab                           # lance l'application
-./build/physicslab --level 5 --sim 4        # niveau pédagogique 5 (1 à 6), simulation 4 (1 à 17 : M1, M2, M3, M3b, M4a, M4b, M5a, M5b, M5c, M6, M7, O0, O1, O2, O3, O4, O5)
+./build/physicslab --level 5 --sim 4        # niveau pédagogique 5 (1 à 6), simulation 4 (1 à 25 : M1, M2, M3, M3b, M4a, M4b, M5a, M5b, M5c, M6, M7, O0, O1, O2, O3, O4, O5, E0, E1, E2, E2b, E3, E4, E5, E6)
 ./build/physicslab --gpu-test               # M7, O3 à O5 : compare les calculs du GPU (compute shaders : N corps, équation d'onde 2D, écran à fentes, sources mobiles) au CPU double, mesure les temps
 ```
 
@@ -77,7 +77,15 @@ Ordre de progression (cocher au fil des modules) :
   - [x] O4 : fentes de Young et diffraction (écran à fentes, source en ligne, 1 à 5 fentes, théorie de Fraunhofer, intégrale de Rayleigh-Sommerfeld avec la phase de la grille ; `--sim 16`, `--gpu-test`)
   - [x] O5 : acoustique (tuyau d'orgue en 3D axisymétrique, correction d'extrémité contre Levine-Schwinger exact, effet Doppler et cône de Mach ; `--sim 17`, `--gpu-test`)
 - [ ] Thermodynamique
-- [ ] Électrodynamique
+- [ ] Électrodynamique (en cours, branche `module/electrodynamique`)
+  - [x] E0 : particule chargée dans E et B uniformes, force de Lorentz, intégrateur de Boris contre Euler et RK4, solution exacte (hélice, dérive E×B) ; `--sim 18`
+  - [x] E1 : bouteille magnétique (miroir, invariant adiabatique μ, cône de perte, rebond harmonique, flèches du champ, ensemble de particules) ; `--sim 19`
+  - [x] E2 : électrostatique sur grille, équation de Poisson 2D par Jacobi, Gauss-Seidel, SOR et multigrille (charges, dipôle, condensateur plan, quadrupôle ; flux de Gauss, facteurs de convergence contre la théorie) ; `--sim 20`
+  - [x] E2b : charges libres en interaction de Coulomb (atome de Bohr, diffusion de Rutherford, plasma de charges ± jusqu'à 4000, champ sur CPU double ou GPU float via le shader de gravitation) ; `--sim 21`, `--gpu-test` [6]
+  - [x] E3 : champ magnétique des bobines (Biot-Savart : segments droits, boucle exacte par intégrales elliptiques, paire de Helmholtz, courants opposés, solénoïde, lignes de champ et flèches) ; `--sim 22`
+  - [x] E4 : onde électromagnétique en FDTD (grille de Yee 1D et 2D TM_z, interface de Fresnel mesurée, couche absorbante PML de Bérenger contre mur conducteur) ; `--sim 23`
+  - [x] E5 : circuit RLC série (même équation que le ressort de M2 : fréquence propre, facteur de qualité, résonance, bande passante, déphasage, bilan d'énergie, loi des mailles) ; `--sim 24`
+  - [x] E6 : rayonnement d'un dipôle oscillant (FDTD à symétrie de révolution avec PML : puissance P = mu0 p0² w⁴ / 12 pi c, loi en w⁴, diagramme en sin²theta, champ proche et lointain) ; `--sim 25`
 - [ ] Fluides
 - [ ] Plasma
 - [ ] Atomique / Quantique / Nucléaire

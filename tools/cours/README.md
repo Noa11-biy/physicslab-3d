@@ -1,6 +1,6 @@
 # Générateur des cours « La mécanique par la simulation » et « Les ondes par la simulation »
 
-Ces fichiers fabriquent les cours Word (`docs/cours/La-mecanique-par-la-simulation.docx`, `docs/cours/Les-ondes-par-la-simulation.docx`) et leur version PDF. Le cours est choisi par la variable d'environnement **`COURSE`** (`mecanique` par défaut, ou `ondes`) ; la liste des cours est dans `courses.js`. Les fichiers du cours d'ondes sont `content-ondes/` (texte), `figdata_ondes.cpp` et `figures_ondes.py` (figures dans `img-ondes/`), `exos_check_ondes.py`, `crop_shots_ondes.py` ; les sorties sont `cours-ondes.docx` et `cours-ondes.pdf`. Le Word livré peut être modifié directement ; ce dossier sert à **régénérer** le cours (corriger un chiffre, ajouter un chapitre ou un exercice) en gardant la même mise en page.
+Ces fichiers fabriquent les cours Word (`docs/cours/La-mecanique-par-la-simulation.docx`, `docs/cours/Les-ondes-par-la-simulation.docx`) et leur version PDF. Le cours est choisi par la variable d'environnement **`COURSE`** (`mecanique` par défaut, `ondes` ou `electro`) ; la liste des cours est dans `courses.js`. Les fichiers du cours d'ondes sont `content-ondes/` (texte), `figdata_ondes.cpp` et `figures_ondes.py` (figures dans `img-ondes/`), `exos_check_ondes.py`, `crop_shots_ondes.py` ; les sorties sont `cours-ondes.docx` et `cours-ondes.pdf`. Le Word livré peut être modifié directement ; ce dossier sert à **régénérer** le cours (corriger un chiffre, ajouter un chapitre ou un exercice) en gardant la même mise en page.
 
 ## Contenu
 
@@ -61,3 +61,17 @@ COURSE=ondes python finalize.py          # cours-ondes.docx + cours-ondes.pdf, t
 ```
 
 Pièges propres au cours d'ondes : `arcsin` et `arccos` ont été ajoutés aux fonctions reconnues par `lib/tex.js` (sans cela la formule affichait « ar c sin ») ; une formule `$ ... = $` qui finit par « = » donne un « ¿ » dans le PDF (voir plus haut) : le signe égal va hors des dollars ; la capture s15 se prend vers t = 9 s (le paquet d'ondes est dans la cuve) ; l'angle « mesuré » de l'interface d'O3 dérivait quand le paquet entrait dans l'éponge (34,1° à t = 14,7 s), corrigé le 2026-12-09 : la mesure est gelée quand le centre du paquet approche de l'éponge.
+
+## Fabriquer le cours d'électrodynamique
+
+```bash
+cd tools/cours
+g++ -std=c++17 -O2 -I ../../include figdata_electro.cpp ../../build/libphysicslab_core.a -o figdata_electro && mkdir -p data-electro && ./figdata_electro data-electro   # environ 6 s
+python figures_electro.py                # img-electro/fig_*.png et cover_scene.png
+python exos_check_electro.py             # réponses numériques des exercices (imprimées)
+# captures : niveau 5, sims 18 à 25, sans clic (-Wait 8 sauf s19 : 9, s22 : 6, s23 : 14, s25 : 10), dans $env:TEMP\physicslab_shots_electro
+#   puis découpe de chaque capture (146, 46, 1776, 998) vers img-electro/shot_sNN.png
+COURSE=electro python finalize.py        # cours-electro.docx + cours-electro.pdf, table des matières en deux passes
+```
+
+Le texte est dans `content-electro/` (front, ch1 à ch8, back). **Piège** : `tools/screenshot.ps1` envoie de vrais clics de souris à des coordonnées d'écran : si une autre fenêtre (une vidéo en plein écran) est au premier plan, le clic va dans cette fenêtre. Pour le cours d'électrodynamique aucun clic n'a été utilisé (les simulations sont prises dans leur état par défaut : s21 montre le scénario Atome).
