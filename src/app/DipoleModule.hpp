@@ -19,6 +19,8 @@ public:
     const char* title() const override { return "E6 - Rayonnement d'un dipôle oscillant"; }
     const char* explanation(Level level) const override;
 
+    Registry* registry() override { return &registry_; }
+
     void reset() override;
     void update(double frameSeconds) override;
 
@@ -30,6 +32,8 @@ public:
     void frameCamera(Camera& camera) const override;
 
 private:
+    void registerQuantities();
+    Registry registry_;
     static constexpr int kNr = 110, kNz = 181, kPml = 14;
     static constexpr int kPatternCount = 6;
     void stepOnce();

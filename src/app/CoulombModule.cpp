@@ -22,7 +22,8 @@ constexpr size_t kMaxTrail = 3000;
 
 }  // namespace
 
-CoulombModule::CoulombModule(const std::string& shaderDir) : shaderDir_(shaderDir) { reset(); }
+CoulombModule::CoulombModule(const std::string& shaderDir) : shaderDir_(shaderDir) {
+    registerQuantities(); reset(); }
 
 CoulombModule::~CoulombModule() {
     if (gpu_.ready()) gpu_.shutdown();
@@ -351,6 +352,30 @@ void CoulombModule::drawScene(Renderer& renderer, const UiContext&) {
     const float size = scenario_ == kPlasma ? (n > 1000 ? 3.0f : 5.0f) : 13.0f;
     if (!pos.empty()) renderer.draw(Primitive::Points, pos, size);
     if (!neg.empty()) renderer.draw(Primitive::Points, neg, size);
+}
+
+void CoulombModule::registerQuantities() {
+    registry_.onChange([this] { reset(); });
+    registry_.number("radius", "Atome", "Rayon (a0)", "Taille de l'orbite", "", &atomRadius_, 0.5, 5.0, Level::Vulgarisation, 2, false, true);
+    registry_.number("impact", "Rutherford", "Paramètre d'impact b / a", "Visée (0 = en plein centre)", "", &impact_, 0.1, 10.0, Level::Vulgarisation, 2, true, true);
+    registry_.number("alpha", "Rutherford", "Énergie de l'alpha", "", "MeV", &alphaMeV_, 1.0, 10.0, Level::Lycee, 1, false, true);
+    registry_.number("agitation", "Plasma", "Agitation (vitesse)", "Agitation", "", &plasmaSpeed_, 0.05, 1.0, Level::Interesse, 2, false, true);
+    registry_.number("softening", "Plasma", "Adoucissement ε", "", "", &plasmaSoftening_, 0.01, 0.2, Level::Etudiant, 3, true, true);
+    registry_.number("dt", "Plasma", "Pas de temps", "", "s", &plasmaDt_, 0.0001, 0.005, Level::Etudiant, -1, true, true);
+    registry_.number("steps", "Lecture", "Pas par image", "Vitesse de lecture", "", &stepsPerFrame_, 1.0, 40.0, Level::Vulgarisation, 0, false, false);
+    registry_.number("playback", "Lecture", "Vitesse de lecture", "", "", &playback_, 0.05, 5.0, Level::Vulgarisation, 2, true, false);
+    registry_.addSeries({"energy", "Écart d'énergie", "", seriesGetter(&energySeries_)});
+    registry_.addSeries({"momentum", "Écart d'impulsion", "", seriesGetter(&momentumSeries_)});
+    registry_.addSeries({"kernel", "Temps de calcul par pas", "ms", seriesGetter(&kernelSeries_)});
+    registry_.addSeries({"radius", "Distance relative", "", seriesGetter(&radiusSeries_)});
+    registry_.choice("scenario", "Scénario", "Scénario (0 atome, 1 Rutherford, 2 plasma)", 2.0, [this] { return static_cast<double>(scenario_); },
+                     [this](double v) { scenario_ = static_cast<int>(v); }, true, 0, Level::Vulgarisation);
+    registry_.choice("atom", "Atome", "Atome (0 hydrogène, 1 positronium)", 1.0, [this] { return static_cast<double>(atomKind_); },
+                     [this](double v) { atomKind_ = static_cast<int>(v); }, true, 0, Level::Vulgarisation);
+    registry_.choice("plasma_n", "Plasma", "Nombre de charges", 4000.0, [this] { return static_cast<double>(plasmaN_); },
+                     [this](double v) { plasmaN_ = 2 * static_cast<int>(v / 2.0); }, true, 20, Level::Vulgarisation);
+    registry_.choice("gpu", "Calcul", "Carte graphique (0 non, 1 oui)", 1.0, [this] { return static_cast<double>(useGpu_); },
+                     [this](double v) { useGpu_ = static_cast<int>(v); }, true, 0, Level::College);
 }
 
 }  // namespace pl

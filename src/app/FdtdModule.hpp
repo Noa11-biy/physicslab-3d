@@ -20,6 +20,8 @@ public:
     const char* title() const override { return "E4 - Onde électromagnétique en FDTD : Fresnel, PML"; }
     const char* explanation(Level level) const override;
 
+    Registry* registry() override { return &registry_; }
+
     void reset() override;
     void update(double frameSeconds) override;
 
@@ -31,6 +33,8 @@ public:
     void frameCamera(Camera& camera) const override;
 
 private:
+    void registerQuantities();
+    Registry registry_;
     enum Scenario { kSlab1D = 0, kWave2D };
 
     void step1D();

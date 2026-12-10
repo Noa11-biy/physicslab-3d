@@ -1,0 +1,8 @@
+{
+  "version": 1,
+  "sim": 25,
+  "params": {"lambda": 24, "p0": 1, "pml": 1},
+  "frames": 600,
+  "series": ["power"],
+  "scalars": ["measured_power"]
+}

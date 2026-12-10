@@ -19,6 +19,8 @@ public:
     const char* title() const override { return "E3 - Champ magnétique des bobines : Biot-Savart, Helmholtz, solénoïde"; }
     const char* explanation(Level level) const override;
 
+    Registry* registry() override { return &registry_; }
+
     void reset() override;
     void update(double) override {}
 
@@ -30,6 +32,8 @@ public:
     void frameCamera(Camera& camera) const override;
 
 private:
+    void registerQuantities();
+    Registry registry_;
     struct Loop {
         double z = 0.0;       // position sur l'axe [m]
         double current = 0.0; // courant total (tours comprises) [A]
