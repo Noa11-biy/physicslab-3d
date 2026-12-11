@@ -40,6 +40,7 @@ void drawPendulumLane(Renderer& renderer, int lane, double theta, double length,
 PendulumModule::PendulumModule() {
     refSolver_.relTol = 1e-13;
     refSolver_.absTol = 1e-15;
+    registerQuantities();
     reset();
 }
 
@@ -265,12 +266,6 @@ void PendulumModule::drawControls(const UiContext& ctx) {
     if (changed) reset();
 
     ImGui::SeparatorText("Temps");
-    if (ImGui::Button(running_ && !clock_.finished ? "Pause" : "Lecture")) {
-        if (clock_.finished) reset();
-        else running_ = !running_;
-    }
-    ImGui::SameLine();
-    if (ImGui::Button("Recommencer")) reset();
     pushSliderWidth();
     if (atLeast(level, Level::Interesse))
         sliderD("Vitesse du temps", &timeScale_, 0.05, 2.0, "x%.2f", ImGuiSliderFlags_Logarithmic);
@@ -502,6 +497,36 @@ void PendulumModule::drawScene(Renderer& renderer, const UiContext& ctx) {
         const Run& r = runs_[i];
         const float red[3] = {0.9f, 0.2f, 0.2f};
         drawPendulumLane(renderer, lane++, r.diverged ? 0.0 : r.y[0], length_, r.diverged ? red : solvers_.color(i), ctx.uiScale);
+    }
+}
+
+void PendulumModule::registerQuantities() {
+    registry_.onChange([this] { reset(); });
+    registry_.number("length", "Pendule", "Longueur L", "Longueur du fil", "m", &length_, 0.2, 3.0, Level::Vulgarisation, 2, false, true);
+    registry_.number("theta0", "Pendule", "Écart initial", "", "deg", &thetaDeg_, 2.0, 175.0, Level::Vulgarisation, 0, false, true);
+    registry_.number("mass", "Pendule", "Masse m", "Masse", "kg", &mass_, 0.1, 10.0, Level::Interesse, 2, true, true);
+    registry_.number("g", "Pendule", "Pesanteur g", "", "m/s²", &gravity_, 0.5, 30.0, Level::College, 2, false, true);
+    registry_.number("damping", "Pendule", "Frottement b", "", "N·m·s", &damping_, 0.0, 1.5, Level::Lycee, 3, false, true);
+    registry_.number("omega0", "Pendule", "Vitesse initiale", "", "rad/s", &omegaInit_, -10.0, 10.0, Level::Etudiant, 2, false, true);
+    registry_.number("dt", "Calcul", "Pas de calcul dt", "", "s", &dt_, 0.001, 0.1, Level::College, 3, true, true);
+    registry_.number("duration", "Calcul", "Durée", "", "périodes", &durationPeriods_, 2.0, 100.0, Level::Etudiant, 0, false, true);
+    registry_.number("relTol", "Calcul", "Tolérance relative RK45", "", "", &relTol_, 1e-12, 0.001, Level::Chercheur, -1, true, true);
+    registry_.number("timescale", "Temps", "Vitesse du temps", "", "", &timeScale_, 0.05, 2.0, Level::Interesse, 2, true, false);
+    registry_.addSeries({"theta_exact", "Angle exact", "rad", seriesGetter(&thetaRef_)});
+    registry_.addSeries({"energy_exact", "Énergie exacte", "J", seriesGetter(&energyRef_)});
+    registry_.addSeries({"theta_harmonic", "Petits angles", "rad", seriesGetter(&harmonic_)});
+    addSolverSeries(registry_, "theta", "Angle", "rad", [this](int k) { return &runs_[k].theta; });
+    addSolverSeries(registry_, "energy", "Énergie", "J", [this](int k) { return &runs_[k].energy; });
+    addSolverSeries(registry_, "error", "Écart à l'exacte", "rad", [this](int k) { return &runs_[k].error; });
+    for (int k = 0; k < SolverSet::kFixedStep; ++k) {
+        registry_.addTable({std::string("convergence_") + kSolverIds[k], std::string("Étude de convergence (") + kSolverIds[k] + ")",
+                            [this, k](std::vector<std::string>& n, std::vector<std::vector<double>>& c) {
+                                if (convergenceDirty_) computeConvergence();
+                                n = {"dt", "error"};
+                                c = {convergence_[k].dt, convergence_[k].err};
+                            }});
+        registry_.addScalar({std::string("order_") + kSolverIds[k], std::string("Ordre mesuré (") + kSolverIds[k] + ")", "",
+                             [this, k] { if (convergenceDirty_) computeConvergence(); return convergence_[k].slope; }});
     }
 }
 

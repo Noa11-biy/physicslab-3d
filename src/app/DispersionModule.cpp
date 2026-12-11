@@ -1,4 +1,5 @@
 #include "DispersionModule.hpp"
+#include "Theme.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -47,7 +48,8 @@ void addSegment(std::vector<Vertex>& v, float x0, float y0, float z0, float x1, 
 
 }  // namespace
 
-DispersionModule::DispersionModule() { reset(); }
+DispersionModule::DispersionModule() {
+    registerQuantities(); reset(); }
 
 double DispersionModule::cflLimit() const { return dsp::cflLimit(dimension_); }
 
@@ -274,7 +276,7 @@ void DispersionModule::drawControls(const UiContext& ctx) {
         }
     }
     if (interesse && cfl > cflLimit() + 1e-12) {
-        ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(1.0f, 0.45f, 0.35f, 1.0f));
+        ImGui::PushStyleColor(ImGuiCol_Text, theme::statusError);
         if (college) ImGui::TextWrapped("C = %.3f dépasse la limite %.4f : l'onde saute plus d'une case par pas, le calcul explose.", cfl, cflLimit());
         else ImGui::TextWrapped("Pas de temps trop grand : le calcul va exploser.");
         ImGui::PopStyleColor();
@@ -282,18 +284,12 @@ void DispersionModule::drawControls(const UiContext& ctx) {
     if (changed) reset();
 
     ImGui::SeparatorText("Temps");
-    if (ImGui::Button(running_ && !finished_ ? "Pause" : "Lecture")) {
-        if (finished_) reset();
-        else running_ = !running_;
-    }
-    ImGui::SameLine();
-    if (ImGui::Button("Recommencer")) reset();
     pushSliderWidth();
     if (interesse) sliderD("Vitesse du temps", &timeScale_, 0.05, 4.0, "x%.2f", ImGuiSliderFlags_Logarithmic);
     popSliderWidth();
 
     if (diverged_) {
-        ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(1.0f, 0.45f, 0.35f, 1.0f));
+        ImGui::PushStyleColor(ImGuiCol_Text, theme::statusError);
         ImGui::TextWrapped("Le calcul a explosé : le pas de temps est trop grand pour la taille des cases (voir « Stabilité » dans Invariants au niveau 6).");
         ImGui::PopStyleColor();
     }
@@ -432,7 +428,7 @@ void DispersionModule::drawGraphs(const UiContext& ctx) {
                 if (atLeast(level, Level::Lycee)) ImPlot::PlotLine("phase, espace seul (C → 0)", xs.data(), chain.data(), n, lineSpec(kBlue));
                 const double k0 = carrierPhase();
                 ImPlot::PlotInfLines(shape_ == kPacket ? "porteuse du paquet" : "porteuse de référence", &k0, 1,
-                                     ImPlotSpec(ImPlotProp_LineColor, ImVec4(0.8f, 0.8f, 0.8f, 0.8f)));
+                                     ImPlotSpec(ImPlotProp_LineColor, theme::textSecondary));
                 ImPlot::EndPlot();
             } else if (dimension_ == 2 && ImPlot::BeginPlot("Vitesse de phase selon la direction")) {
                 ImPlot::SetupAxes("angle θ du vecteur d'onde (°)", "v_phase / c", 0, 0);
@@ -615,6 +611,35 @@ const char* DispersionModule::explanation(Level level) const {
                    "(à condition de démarrer par un état cohérent avec la grille : la vitesse initiale du continu ajoute une onde de retour de 8 %).";
     }
     return "";
+}
+
+void DispersionModule::registerQuantities() {
+    registry_.onChange([this] { reset(); });
+    registry_.number("timescale", "Temps", "Vitesse du temps", "", "", &timeScale_, 0.05, 4.0, Level::Interesse, 2, true, false);
+    registry_.addScalar({"t", "Temps", "s", [this] { return timeNow(); }});
+    registry_.addScalar({"max_abs", "Amplitude maximale", "", [this] { return maxAbsNow(); }});
+    registry_.addScalar({"dx", "Taille des cases", "m", [this] { return dxNow(); }});
+    registry_.choice("dimension", "Domaine", "Dimension (1 corde, 2 surface)", 2.0, [this] { return static_cast<double>(dimension_); },
+                     [this](double v) { dimension_ = static_cast<int>(v); }, true, 1, Level::Vulgarisation);
+    registry_.choice("shape", "Domaine", "Forme (0 bosse, 1 paquet)", 1.0, [this] { return static_cast<double>(shape_); },
+                     [this](double v) { shape_ = static_cast<int>(v); }, true, 0, Level::Vulgarisation);
+    registry_.choice("ppw", "Domaine", "Cases par longueur d'onde", 60.0, [this] { return static_cast<double>(ppw_); },
+                     [this](double v) { ppw_ = static_cast<int>(v); }, true, 3, Level::Vulgarisation);
+    registry_.choice("cfl", "Domaine", "Nombre de Courant", 1.2, [this] { return cflNow(); },
+                     [this](double v) { (dimension_ == 1 ? cfl1D_ : cfl2D_) = v; }, true, 0.05, Level::Interesse, false, 3);
+    registry_.addTable({"convergence_size", "Erreur d'une bosse selon la taille des cases",
+                        [this](std::vector<std::string>& n, std::vector<std::vector<double>>& c) {
+                            if (convDirty_) computeConvergence();
+                            n = {"dx", "error"};
+                            c = {conv_.dx, conv_.err};
+                        }});
+    registry_.addTable({"convergence_courant", "Erreur selon le nombre de Courant",
+                        [this](std::vector<std::string>& n, std::vector<std::vector<double>>& c) {
+                            if (convDirty_) computeConvergence();
+                            n = {"cfl", "error"};
+                            c = {conv_.cfl, conv_.errC};
+                        }});
+    registry_.addScalar({"order", "Ordre mesuré", "", [this] { if (convDirty_) computeConvergence(); return conv_.slope; }});
 }
 
 }  // namespace pl

@@ -17,6 +17,8 @@ public:
     const char* title() const override { return "M2 - Ressort-masse (oscillateur harmonique)"; }
     const char* explanation(Level level) const override;
 
+    Registry* registry() override { return &registry_; }
+
     void reset() override;
     void update(double frameSeconds) override;
 
@@ -41,8 +43,11 @@ private:
         double slope = 0.0;
     };
 
+    void registerQuantities();
     void sample();
     void computeConvergence();
+
+    Registry registry_;
 
     // paramètres (unités SI)
     double mass_ = 1.0;                  // [kg]

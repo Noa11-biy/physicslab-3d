@@ -27,6 +27,8 @@ public:
     const char* title() const override { return "O5 - Acoustique : tuyau d'orgue et effet Doppler"; }
     const char* explanation(Level level) const override;
 
+    Registry* registry() override { return &registry_; }
+
     void reset() override;
     void update(double frameSeconds) override;
 
@@ -40,6 +42,8 @@ public:
     void frameCamera(Camera& camera) const override;
 
 private:
+    void registerQuantities();
+    Registry registry_;
     enum Mode { kPipe = 0, kDoppler };
     enum Backend { kCpu = 0, kGpu, kBoth };
 

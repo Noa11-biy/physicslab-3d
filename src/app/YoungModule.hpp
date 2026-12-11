@@ -27,6 +27,8 @@ public:
     const char* title() const override { return "O4 - Fentes de Young et diffraction"; }
     const char* explanation(Level level) const override;
 
+    Registry* registry() override { return &registry_; }
+
     void reset() override;
     void update(double frameSeconds) override;
 
@@ -40,6 +42,8 @@ public:
     void frameCamera(Camera& camera) const override;
 
 private:
+    void registerQuantities();
+    Registry registry_;
     enum Backend { kCpu = 0, kGpu, kBoth };
 
     // géométrie [m] : cuve de 26 x 24, source en ligne en x = 3, écran en x = 7, écran d'observation à D derrière l'écran, éponge de 2,5 m

@@ -1,4 +1,5 @@
 #include "FdtdModule.hpp"
+#include "Theme.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -26,7 +27,8 @@ void addLine(std::vector<Vertex>& v, float x0, float y0, float z0, float x1, flo
 
 }  // namespace
 
-FdtdModule::FdtdModule() { reset(); }
+FdtdModule::FdtdModule() {
+    registerQuantities(); reset(); }
 
 const char* FdtdModule::explanation(Level level) const {
     switch (level) {
@@ -178,7 +180,7 @@ void FdtdModule::drawControls(const UiContext& ctx) {
     pushSliderWidth();
     sliderD(college ? "Pas par image" : "Vitesse de lecture", &stepsPerFrame_, 1.0, 60.0, college ? "%.0f" : "");
     popSliderWidth();
-    if (ImGui::Button("Recommencer") || changed) reset();
+    if (changed) reset();
     if (scenario_ == kSlab1D && steps1D_ >= 3600) ImGui::TextDisabled("Terminé.");
 }
 
@@ -199,7 +201,7 @@ void FdtdModule::drawInvariants(const UiContext& ctx) {
             const double r = reflected_ / incident_, t = transmitted_ / incident_;
             ImGui::Text("Mesuré : r = %.5f, t = %.5f", r, t);
             if (atLeast(level, Level::Lycee)) ImGui::Text("R + T = %.5f (énergie)", r * r + n * t * t);
-            if (!pml_) ImGui::TextColored(ImVec4(1, 0.6f, 0.3f, 1), "Murs : les réflexions du bord faussent la mesure.");
+            if (!pml_) ImGui::TextColored(theme::statusWarning, "Murs : les réflexions du bord faussent la mesure.");
         } else {
             ImGui::TextDisabled("Mesure à la fin du calcul…");
         }
@@ -294,6 +296,24 @@ void FdtdModule::drawScene(Renderer& renderer, const UiContext&) {
         renderer.draw(Primitive::Points, src, 9.0f);
     }
     renderer.draw(Primitive::Lines, frame);
+}
+
+void FdtdModule::registerQuantities() {
+    registry_.onChange([this] { reset(); });
+    registry_.number("epsilon_r", "Matériau", "Permittivité ε_r", "Matériau (1 = air)", "", &epsilonR_, 1.0, 12.0, Level::Vulgarisation, 2, false, true);
+    registry_.number("courant", "Calcul", "Courant S = cΔt/Δx", "", "", &courant_, 0.2, 1.0, Level::College, 2, false, true);
+    registry_.number("steps", "Lecture", "Pas par image", "Vitesse de lecture", "", &stepsPerFrame_, 1.0, 60.0, Level::Vulgarisation, 0, false, false);
+    registry_.addScalar({"incident", "Onde incidente", "", [this] { return incident_; }});
+    registry_.addScalar({"reflected", "Onde réfléchie", "", [this] { return reflected_; }});
+    registry_.addScalar({"transmitted", "Onde transmise", "", [this] { return transmitted_; }});
+    registry_.addSeries({"probe_a", "Sonde A (avant la lame)", "V/m", seriesGetter(&probeASeries_)});
+    registry_.addSeries({"probe_b", "Sonde B (dans la lame)", "V/m", seriesGetter(&probeBSeries_)});
+    registry_.addSeries({"energy", "Énergie", "J", seriesGetter(&energySeries_)});
+    registry_.addSeries({"probe2", "Sonde 2D", "V/m", seriesGetter(&probe2Series_)});
+    registry_.choice("scenario", "Scénario", "Scénario (0 lame 1D, 1 onde 2D)", 1.0, [this] { return static_cast<double>(scenario_); },
+                     [this](double v) { scenario_ = static_cast<int>(v); }, true, 0, Level::Vulgarisation);
+    registry_.choice("pml", "Matériau", "Couche absorbante PML (0 mur conducteur, 1 PML)", 1.0, [this] { return static_cast<double>(pml_); },
+                     [this](double v) { pml_ = static_cast<int>(v); }, true, 0, Level::Vulgarisation);
 }
 
 }  // namespace pl

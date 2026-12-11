@@ -19,6 +19,8 @@ public:
     const char* title() const override { return "M4a - Gravitation : orbite de Kepler"; }
     const char* explanation(Level level) const override;
 
+    Registry* registry() override { return &registry_; }
+
     void reset() override;
     void update(double frameSeconds) override;
 
@@ -32,6 +34,8 @@ public:
     void frameCamera(Camera& camera) const override;
 
 private:
+    void registerQuantities();
+    Registry registry_;
     struct Run {
         State y;                                         // [x, y, z | vx, vy, vz], unités normalisées
         Series radius, energy, momentum, stepSize, precession;  // r [UA], dE/|E0|, dL/L0, pas RK45, précession cumulée [deg]

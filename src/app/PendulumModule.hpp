@@ -17,6 +17,8 @@ public:
     const char* title() const override { return "M3 - Pendule simple"; }
     const char* explanation(Level level) const override;
 
+    Registry* registry() override { return &registry_; }
+
     void reset() override;
     void update(double frameSeconds) override;
 
@@ -30,6 +32,8 @@ public:
     void frameCamera(Camera& camera) const override;
 
 private:
+    void registerQuantities();
+    Registry registry_;
     struct Run {
         State y;                           // [theta | omega]
         Series theta, phase, energy, error;  // phase : theta en abscisse, omega en ordonnée

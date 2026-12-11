@@ -19,6 +19,8 @@ public:
     const char* title() const override { return "M3b - Pendule double (chaos)"; }
     const char* explanation(Level level) const override;
 
+    Registry* registry() override { return &registry_; }
+
     void reset() override;
     void update(double frameSeconds) override;
 
@@ -32,6 +34,8 @@ public:
     void frameCamera(Camera& camera) const override;
 
 private:
+    void registerQuantities();
+    Registry registry_;
     struct Run {
         State y;                           // [theta1, theta2 | omega1, omega2]
         Series theta2, energy, error;      // energy : E(t) - E(0)

@@ -21,6 +21,8 @@ public:
     const char* title() const override { return "O2 - Dispersion numérique et condition CFL"; }
     const char* explanation(Level level) const override;
 
+    Registry* registry() override { return &registry_; }
+
     void reset() override;
     void update(double frameSeconds) override;
 
@@ -34,6 +36,8 @@ public:
     void frameCamera(Camera& camera) const override;
 
 private:
+    void registerQuantities();
+    Registry registry_;
     enum Shape { kPulse = 0, kPacket = 1 };
 
     double cflNow() const { return dimension_ == 1 ? cfl1D_ : cfl2D_; }

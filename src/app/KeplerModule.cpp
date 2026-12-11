@@ -70,6 +70,7 @@ double measurePrecession(const KeplerProblem& p, Solver& solver, int perOrbit, i
 }  // namespace
 
 KeplerModule::KeplerModule() {
+    registerQuantities();
     reset();
 }
 
@@ -353,12 +354,6 @@ void KeplerModule::drawControls(const UiContext& ctx) {
     if (changed) reset();
 
     ImGui::SeparatorText("Temps");
-    if (ImGui::Button(running_ && !clock_.finished ? "Pause" : "Lecture")) {
-        if (clock_.finished) reset();
-        else running_ = !running_;
-    }
-    ImGui::SameLine();
-    if (ImGui::Button("Recommencer")) reset();
     pushSliderWidth();
     if (interesse) sliderD("Vitesse du temps", &timeScale_, 0.05, 2.0, "x%.2f", ImGuiSliderFlags_Logarithmic);
     popSliderWidth();
@@ -649,6 +644,42 @@ void KeplerModule::drawScene(Renderer& renderer, const UiContext& ctx) {
         drawArrow(renderer, x, z, static_cast<float>(ex[3]), -static_cast<float>(ex[4]), 7.0f, kVelocityColor, ctx.uiScale);
         drawArrow(renderer, x, z, static_cast<float>(-ex[0] * pull) * 0.5f, static_cast<float>(ex[1] * pull) * 0.5f, 6.0f, kForceColor, ctx.uiScale);
     }
+}
+
+void KeplerModule::registerQuantities() {
+    registry_.onChange([this] { reset(); });
+    registry_.number("ecc", "Orbite", "Excentricité e", "Forme de l'orbite", "", &ecc_, 0.0, 0.97, Level::Vulgarisation, 2, false, true);
+    registry_.number("a", "Orbite", "Demi-grand axe a", "", "UA", &semiMajorAU_, 0.3, 50.0, Level::Interesse, 2, true, true);
+    registry_.number("star_mass", "Orbite", "Masse de l'étoile", "", "masses solaires", &massSun_, 0.2, 5.0, Level::College, 2, true, true);
+    registry_.number("steps", "Calcul", "Pas par orbite", "", "", &stepsPerOrbit_, 20.0, 3000.0, Level::Lycee, 0, true, true);
+    registry_.number("orbits", "Calcul", "Durée", "", "orbites", &orbits_, 1.0, 100.0, Level::Etudiant, 0, false, true);
+    registry_.number("relTol", "Calcul", "Tolérance relative RK45", "", "", &relTol_, 1e-12, 0.001, Level::Chercheur, -1, true, true);
+    registry_.number("timescale", "Temps", "Vitesse du temps", "", "", &timeScale_, 0.05, 2.0, Level::Interesse, 2, true, false);
+    registry_.addSeries({"r_exact", "Rayon exact", "UA", seriesGetter(&exactRadius_)});
+    registry_.addSeries({"kinetic_exact", "Énergie cinétique exacte", "", seriesGetter(&exactKinetic_)});
+    registry_.addSeries({"potential_exact", "Énergie potentielle exacte", "", seriesGetter(&exactPotential_)});
+    registry_.addSeries({"total_exact", "Énergie totale exacte", "", seriesGetter(&exactTotal_)});
+    addSolverSeries(registry_, "r", "Rayon", "UA", [this](int k) { return &runs_[k].radius; });
+    addSolverSeries(registry_, "energy_error", "Écart d'énergie", "", [this](int k) { return &runs_[k].energy; });
+    addSolverSeries(registry_, "momentum_error", "Écart de moment cinétique", "", [this](int k) { return &runs_[k].momentum; });
+    addSolverSeries(registry_, "step", "Pas du solveur", "", [this](int k) { return &runs_[k].stepSize; });
+    addSolverSeries(registry_, "precession", "Précession cumulée", "deg", [this](int k) { return &runs_[k].precession; });
+    for (int k = 0; k < SolverSet::kFixedStep; ++k) {
+        registry_.addTable({std::string("convergence_") + kSolverIds[k], std::string("Étude de convergence (") + kSolverIds[k] + ")",
+                            [this, k](std::vector<std::string>& n, std::vector<std::vector<double>>& c) {
+                                if (convergenceDirty_) computeConvergence();
+                                n = {"x", "error"};
+                                c = {convergence_[k].x, convergence_[k].y};
+                            }});
+        registry_.addScalar({std::string("order_") + kSolverIds[k], std::string("Ordre mesuré (") + kSolverIds[k] + ")", "",
+                             [this, k] { if (convergenceDirty_) computeConvergence(); return convergence_[k].slope; }});
+    }
+    registry_.addTable({"precession_scan", "Précession par orbite selon le pas",
+                        [this](std::vector<std::string>& n, std::vector<std::vector<double>>& c) {
+                            if (scanDirty_) computePrecessionScan();
+                            n = {"x", "symplectic", "verlet", "theory"};
+                            c = {scanSymplectic_.x, scanSymplectic_.y, scanVerlet_.y, scanTheory_.y};
+                        }});
 }
 
 }  // namespace pl

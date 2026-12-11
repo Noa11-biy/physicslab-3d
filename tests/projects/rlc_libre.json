@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "sim": 24,
+  "params": {"R": 20, "L": 10, "C": 100, "speed": 5},
+  "frames": 600,
+  "frame": 0.016666666666666666,
+  "series": ["i_norm", "energy"],
+  "scalars": ["t", "f0", "Q", "energy", "kirchhoff"]
+}

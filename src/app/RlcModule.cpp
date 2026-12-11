@@ -1,4 +1,5 @@
 #include "RlcModule.hpp"
+#include "Theme.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -18,7 +19,63 @@ constexpr float kSColor[3] = {1.0f, 0.9f, 0.3f};
 
 }  // namespace
 
-RlcModule::RlcModule() { reset(); }
+RlcModule::RlcModule() {
+    registerQuantities();
+    reset();
+}
+
+void RlcModule::registerQuantities() {
+    registry_.onChange([this] { reset(); });
+    const auto isForced = [this] { return forced_; };
+    // Source (les deux premiers ne sont offerts qu'en régime forcé)
+    registry_.addParam({"ratio", "Source", "Fréquence ω / ω0", "Fréquence de la source", "", &ratio_, 0.3, 1.8, false, true, Level::Vulgarisation, 3, isForced});
+    registry_.addParam({"U", "Source", "Tension U", "", "V", &sourceVolts_, 0.1, 10.0, true, true, Level::Lycee, 2, isForced});
+    // Composants
+    registry_.addParam({"R", "Composants", "Résistance R", "Résistance (frottement)", "Ω", &resistance_, 1.0, 1000.0, true, true, Level::Vulgarisation, 1});
+    registry_.addParam({"L", "Composants", "Bobine L", "Bobine", "mH", &inductanceMilli_, 1.0, 100.0, true, true, Level::Interesse, 1});
+    registry_.addParam({"C", "Composants", "Condensateur C", "Condensateur", "nF", &capacitanceNano_, 10.0, 10000.0, true, true, Level::Interesse, 0});
+    registry_.addParam({"speed", "Composants", "Lecture", "", "périodes/s", &periodsPerSecond_, 0.5, 50.0, true, false, Level::Vulgarisation, 1});
+
+    // Mesures instantanées (unités SI)
+    const auto at = [this](int which) {
+        double q, i, vs, vl;
+        state(time_, q, i, vs, vl);
+        const electro::SeriesRlc c = circuit();
+        switch (which) {
+            case 0: return q;
+            case 1: return i;
+            case 2: return q / c.capacitance;
+            case 3: return c.resistance * i;
+            case 4: return vl;
+            case 5: return vs;
+            default: return c.storedEnergy(q, i);
+        }
+    };
+    registry_.addScalar({"t", "Temps", "s", [this] { return time_; }});
+    registry_.addScalar({"q", "Charge", "C", [at] { return at(0); }});
+    registry_.addScalar({"i", "Courant", "A", [at] { return at(1); }});
+    registry_.addScalar({"vC", "Tension du condensateur", "V", [at] { return at(2); }});
+    registry_.addScalar({"vR", "Tension de la résistance", "V", [at] { return at(3); }});
+    registry_.addScalar({"vL", "Tension de la bobine", "V", [at] { return at(4); }});
+    registry_.addScalar({"vS", "Tension de la source", "V", [at] { return at(5); }});
+    registry_.addScalar({"energy", "Énergie stockée", "J", [at] { return at(6); }});
+    registry_.addScalar({"f0", "Fréquence propre", "Hz", [this] { return circuit().frequency0(); }});
+    registry_.addScalar({"Q", "Facteur de qualité", "", [this] { return circuit().quality(); }});
+    registry_.addScalar({"kirchhoff", "Écart max de la loi des mailles", "", [this] { return kirchhoffResidual_; }});
+    // Courbes (abscisse : périodes propres ; q et i sont normalisées par leur valeur initiale ou maximale)
+    registry_.addSeries({"q_norm", "Charge normalisée", "", seriesGetter(&qSeries_)});
+    registry_.addSeries({"i_norm", "Courant normalisé", "", seriesGetter(&iSeries_)});
+    registry_.addSeries({"vC", "Tension du condensateur", "V", seriesGetter(&vcSeries_)});
+    registry_.addSeries({"vR", "Tension de la résistance", "V", seriesGetter(&vrSeries_)});
+    registry_.addSeries({"vL", "Tension de la bobine", "V", seriesGetter(&vlSeries_)});
+    registry_.addSeries({"vS", "Tension de la source", "V", seriesGetter(&vsSeries_)});
+    registry_.addSeries({"energy", "Énergie stockée", "J", seriesGetter(&energySeries_)});
+    registry_.addTable({"resonance", "Courbe de résonance : courant et déphasage selon ω / ω0",
+                        [this](std::vector<std::string>& n, std::vector<std::vector<double>>& c) {
+                            n = {"omega_ratio", "current_over_U_over_R", "phase_deg"};
+                            c = {sweepW_, sweepI_, sweepPhase_};
+                        }});
+}
 
 electro::SeriesRlc RlcModule::circuit() const {
     electro::SeriesRlc c;
@@ -152,24 +209,16 @@ void RlcModule::drawControls(const UiContext& ctx) {
     ImGui::SameLine();
     if (ImGui::RadioButton("Forcé (source)", forced_)) { forced_ = true; changed = true; }
     pushSliderWidth();
-    if (forced_) {
-        changed |= sliderD(college ? "Fréquence ω / ω0" : "Fréquence de la source", &ratio_, 0.3, 1.8, college ? "%.3f" : "");
-        if (atLeast(level, Level::Lycee)) changed |= sliderD("Tension U (V)", &sourceVolts_, 0.1, 10.0, "%.2f", ImGuiSliderFlags_Logarithmic);
-    }
+    changed |= drawParams(registry_, level, "Source");
     ImGui::SeparatorText("Composants");
-    changed |= sliderD(college ? "Résistance R (Ω)" : "Résistance (frottement)", &resistance_, 1.0, 1000.0, college ? "%.1f" : "", ImGuiSliderFlags_Logarithmic);
-    if (atLeast(level, Level::Interesse)) {
-        changed |= sliderD(college ? "Bobine L (mH)" : "Bobine", &inductanceMilli_, 1.0, 100.0, college ? "%.1f" : "", ImGuiSliderFlags_Logarithmic);
-        changed |= sliderD(college ? "Condensateur C (nF)" : "Condensateur", &capacitanceNano_, 10.0, 10000.0, college ? "%.0f" : "", ImGuiSliderFlags_Logarithmic);
-    }
-    sliderD("Lecture (périodes/s)", &periodsPerSecond_, 0.5, 50.0, "%.1f", ImGuiSliderFlags_Logarithmic);
+    changed |= drawParams(registry_, level, "Composants");
     popSliderWidth();
     if (college) {
         if (ImGui::Button("Circuit de référence")) { inductanceMilli_ = 10.0; capacitanceNano_ = 100.0; resistance_ = 10.0; changed = true; }
         ImGui::SameLine();
         if (atLeast(level, Level::Lycee) && ImGui::Button("Expérience publiée")) { inductanceMilli_ = 10.37; capacitanceNano_ = 1000.0; resistance_ = 250.0; changed = true; }
     }
-    if (ImGui::Button("Recommencer") || changed) reset();
+    if (changed) reset();
 }
 
 void RlcModule::drawInvariants(const UiContext& ctx) {
@@ -183,7 +232,7 @@ void RlcModule::drawInvariants(const UiContext& ctx) {
     ImGui::Text("Facteur de qualité Q = %.3f", c.quality());
     if (atLeast(level, Level::Lycee)) {
         if (c.quality() > 0.5) ImGui::Text("Pseudo-période = %.4g s, γ = %.1f /s", 2.0 * constants::pi / c.dampedOmega(), c.gamma());
-        else ImGui::TextColored(ImVec4(1, 0.6f, 0.3f, 1), "Q < 1/2 : pas d'oscillation (apériodique)");
+        else ImGui::TextColored(theme::statusWarning, "Q < 1/2 : pas d'oscillation (apériodique)");
         double lo, hi;
         c.halfPower(lo, hi);
         ImGui::Text("Bande passante : %.1f rad/s (R/L)", hi - lo);

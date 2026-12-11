@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "sim": 27,
+  "params": {"dt": 0.002},
+  "frames": 3000,
+  "frame": 0.02,
+  "series": ["scope_b8"],
+  "scalars": ["t", "blocks", "out_b8"]
+}

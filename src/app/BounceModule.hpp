@@ -21,6 +21,8 @@ public:
     const char* title() const override { return "M5b - Chocs et rebonds"; }
     const char* explanation(Level level) const override;
 
+    Registry* registry() override { return &registry_; }
+
     void reset() override;
     void update(double frameSeconds) override;
 
@@ -34,6 +36,8 @@ public:
     void frameCamera(Camera& camera) const override;
 
 private:
+    void registerQuantities();
+    Registry registry_;
     enum Scenario { kBall = 0, kBalls };
 
     struct Run {

@@ -1,4 +1,5 @@
 #include "DipoleModule.hpp"
+#include "Theme.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -17,7 +18,8 @@ constexpr int kFluxRadius = 60, kFluxHalfHeight = 59;
 
 }  // namespace
 
-DipoleModule::DipoleModule() { reset(); }
+DipoleModule::DipoleModule() {
+    registerQuantities(); reset(); }
 
 double DipoleModule::omega() const { return 2.0 * constants::pi * fdtd::lightSpeed() / (lambdaCells_ * kDx); }
 
@@ -164,7 +166,7 @@ void DipoleModule::drawControls(const UiContext& ctx) {
     popSliderWidth();
     if (ImGui::Checkbox(college ? "Couche absorbante PML (sinon mur conducteur)" : "Bord absorbant", &pml_)) changed = true;
     if (college && ImGui::Button("Balayage de fréquence (loi en ω⁴)")) runSweep();
-    if (ImGui::Button("Recommencer") || changed) reset();
+    if (changed) reset();
 }
 
 void DipoleModule::drawInvariants(const UiContext& ctx) {
@@ -181,7 +183,7 @@ void DipoleModule::drawInvariants(const UiContext& ctx) {
     if (measured_) {
         ImGui::Text("Puissance mesurée : %.4g W", measuredPower_);
         ImGui::Text("Rapport mesurée / théorique : %.4f", measuredPower_ / pTheory);
-        if (!pml_) ImGui::TextColored(ImVec4(1, 0.6f, 0.3f, 1), "Murs : l'énergie revient et fausse la mesure.");
+        if (!pml_) ImGui::TextColored(theme::statusWarning, "Murs : l'énergie revient et fausse la mesure.");
     } else {
         ImGui::TextDisabled("Mesure après 8 périodes…");
     }
@@ -246,6 +248,25 @@ void DipoleModule::drawScene(Renderer& renderer, const UiContext&) {
         ring.push_back({static_cast<float>(kFluxRadius * sdx), 0.05f, z, c[0], c[1], c[2]});
     }
     renderer.draw(Primitive::Lines, ring);
+}
+
+void DipoleModule::registerQuantities() {
+    registry_.onChange([this] { reset(); });
+    registry_.number("lambda", "Dipôle", "Longueur d'onde λ (mailles de 1 mm)", "Longueur d'onde", "mailles", &lambdaCells_, 14.0, 48.0, Level::Vulgarisation, 0, false, true);
+    registry_.number("steps", "Lecture", "Pas par image", "Vitesse de lecture", "", &stepsPerFrame_, 1.0, 40.0, Level::Vulgarisation, 0, false, false);
+    registry_.addScalar({"measured_power", "Puissance mesurée", "W", [this] { return measuredPower_; }});
+    registry_.addScalar({"sweep_slope", "Pente du balayage en ω", "", [this] { return sweepSlope_; }});
+    registry_.addSeries({"power", "Puissance mesurée par période", "W", seriesGetter(&powerSeries_)});
+    registry_.choice("p0", "Dipôle", "Moment p0", 10.0, [this] { return p0_ * 1e12; }, [this](double v) { p0_ = v * 1e-12; }, true, 0.1, Level::Vulgarisation, false, 2);
+    registry_.choice("pml", "Dipôle", "Couche absorbante PML (0 mur conducteur, 1 PML)", 1.0, [this] { return static_cast<double>(pml_); },
+                     [this](double v) { pml_ = static_cast<int>(v); }, true, 0, Level::Vulgarisation);
+    registry_.addTable({"sweep", "Balayage en fréquence : puissance mesurée et théorique",
+                        [this](std::vector<std::string>& n, std::vector<std::vector<double>>& c) {
+                            if (sweepOmega_.empty()) runSweep();
+                            n = {"omega", "power", "theory"};
+                            c = {sweepOmega_, sweepPower_, sweepTheory_};
+                        }});
+    registry_.addScalar({"sweep_slope_now", "Pente du balayage (ln P selon ln ω)", "", [this] { if (sweepOmega_.empty()) runSweep(); return sweepSlope_; }});
 }
 
 }  // namespace pl

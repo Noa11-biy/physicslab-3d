@@ -49,6 +49,28 @@ bool sliderD(const char* label, double* v, double lo, double hi, const char* fmt
     return ImGui::SliderScalar(label, ImGuiDataType_Double, v, &lo, &hi, fmt, flags);
 }
 
+bool drawParams(Registry& registry, Level level, const std::string& group) {
+    const bool college = atLeast(level, Level::College);
+    bool restart = false;
+    for (const Param& p : registry.params()) {
+        if (!group.empty() && p.group != group) continue;
+        if (!Registry::visible(p, level)) continue;
+        const bool plain = !college && !p.plainLabel.empty();
+        std::string label = plain ? p.plainLabel : p.label;
+        if (!plain && !p.unit.empty()) label += " (" + p.unit + ")";
+        const bool showFormat = college || p.plainLabel.empty();
+        const std::string fmt = !showFormat ? "" : p.decimals < 0 ? "%.0e" : strf("%%.%df", p.decimals);
+        double v = Registry::read(p);
+        const double before = v;
+        sliderD(label.c_str(), &v, p.lo, p.hi, fmt.c_str(), p.logScale ? ImGuiSliderFlags_Logarithmic : 0);
+        if (v != before) {
+            Registry::write(p, v);
+            if (p.resets) restart = true;
+        }
+    }
+    return restart;
+}
+
 void pushSliderWidth() {
     ImGui::PushItemWidth(-(ImGui::CalcTextSize("Tolérance relative RK45").x + ImGui::GetStyle().ItemInnerSpacing.x));
 }

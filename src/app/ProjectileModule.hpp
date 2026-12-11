@@ -20,6 +20,8 @@ public:
     const char* title() const override { return "M1 - Projectile avec frottement"; }
     const char* explanation(Level level) const override;
 
+    Registry* registry() override { return &registry_; }
+
     void reset() override;
     void update(double frameSeconds) override;
 
@@ -33,6 +35,8 @@ public:
     void frameCamera(Camera& camera) const override;
 
 private:
+    void registerQuantities();
+    Registry registry_;
     // Un solveur et son monde : positions, courbes et trajectoire 3D.
     struct Run {
         World world;

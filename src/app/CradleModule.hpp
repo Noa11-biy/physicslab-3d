@@ -19,6 +19,8 @@ public:
     const char* title() const override { return "M5c - Berceau de Newton"; }
     const char* explanation(Level level) const override;
 
+    Registry* registry() override { return &registry_; }
+
     void reset() override;
     void update(double frameSeconds) override;
 
@@ -32,6 +34,8 @@ public:
     void frameCamera(Camera& camera) const override;
 
 private:
+    void registerQuantities();
+    Registry registry_;
     static constexpr int kMaxBalls = 7;
     enum Display { kBoth = 0, kHertz, kImpulses };
 

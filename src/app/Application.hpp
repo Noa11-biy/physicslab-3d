@@ -1,6 +1,8 @@
 // Point d'entrée de l'application graphique (fenêtre, interface, boucle principale).
 #pragma once
 
+#include <string>
+
 namespace pl {
 
 struct AppOptions {
@@ -17,6 +19,14 @@ struct AppOptions {
     // 12 = O0 une impulsion sur une grille, 13 = O1 corde vibrante,
     // 14 = O2 dispersion numérique et CFL, 15 = O3 cuve à ondes, 16 = O4 Young et diffraction, 17 = O5 acoustique).
     int simulation = 1;
+    // Capture d'écran sans fenêtre visible : rend `captureFrames` images puis écrit la dernière en PNG (disposition par défaut, sans imgui.ini).
+    std::string capturePath;
+    int captureFrames = 40;
+    int captureWidth = 1920, captureHeight = 1080;
+    std::string thumbnailsDir;   // génère assets/thumbnails : une vignette 320x180 par simulation, sans fenêtre visible
+    bool levelSet = false, simSet = false;   // donnés en ligne de commande : ils l'emportent sur la session précédente
+    bool openBrowser = false, welcome = false;   // captures : navigateur ou écran d'accueil à l'ouverture
+    int simple = -1;   // mode Simple (1) ou Complet (0) ; -1 : celui de la session précédente
 };
 
 int runApplication(const AppOptions& options);

@@ -20,6 +20,8 @@ public:
     const char* title() const override { return "E2 - Électrostatique sur grille : l'équation de Poisson et ses solveurs"; }
     const char* explanation(Level level) const override;
 
+    Registry* registry() override { return &registry_; }
+
     void reset() override;
     void update(double frameSeconds) override;
 
@@ -31,6 +33,8 @@ public:
     void frameCamera(Camera& camera) const override;
 
 private:
+    void registerQuantities();
+    Registry registry_;
     struct Comparison {
         bool valid = false;
         std::array<long long, 4> iterations{};   // pour réduire le résidu d'un facteur 10^6

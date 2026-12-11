@@ -51,6 +51,7 @@ void appendTrail(std::vector<Vertex>& trail, const DoublePendulumProblem& p, con
 DoublePendulumModule::DoublePendulumModule() {
     refSolver_.relTol = twinSolver_.relTol = 1e-13;
     refSolver_.absTol = twinSolver_.absTol = 1e-15;
+    registerQuantities();
     reset();
 }
 
@@ -280,12 +281,6 @@ void DoublePendulumModule::drawControls(const UiContext& ctx) {
     if (changed) reset();
 
     ImGui::SeparatorText("Temps");
-    if (ImGui::Button(running_ && !clock_.finished ? "Pause" : "Lecture")) {
-        if (clock_.finished) reset();
-        else running_ = !running_;
-    }
-    ImGui::SameLine();
-    if (ImGui::Button("Recommencer")) reset();
     pushSliderWidth();
     if (atLeast(level, Level::Interesse))
         sliderD("Vitesse du temps", &timeScale_, 0.05, 2.0, "x%.2f", ImGuiSliderFlags_Logarithmic);
@@ -492,6 +487,38 @@ void DoublePendulumModule::drawScene(Renderer& renderer, const UiContext& ctx) {
                            11.0f * ctx.uiScale);
     }
     drawDoublePendulum(renderer, problem_, refY_, kBlue, 0.0f, refTrail_, 15.0f * ctx.uiScale);
+}
+
+void DoublePendulumModule::registerQuantities() {
+    registry_.onChange([this] { reset(); });
+    registry_.number("theta1", "Angles", "Angle du haut θ1", "Écart du haut", "deg", &theta1Deg_, -179.0, 179.0, Level::Vulgarisation, 1, false, true);
+    registry_.number("theta2", "Angles", "Angle du bas θ2", "Écart du bas", "deg", &theta2Deg_, -179.0, 179.0, Level::Vulgarisation, 1, false, true);
+    registry_.number("omega1", "Angles", "Vitesse θ1'", "", "rad/s", &omega1_, -8.0, 8.0, Level::Etudiant, 2, false, true);
+    registry_.number("omega2", "Angles", "Vitesse θ2'", "", "rad/s", &omega2_, -8.0, 8.0, Level::Etudiant, 2, false, true);
+    registry_.number("m1", "Système", "Masse du haut m1", "", "kg", &m1_, 0.2, 5.0, Level::Lycee, 2, true, true);
+    registry_.number("m2", "Système", "Masse du bas m2", "", "kg", &m2_, 0.2, 5.0, Level::Lycee, 2, true, true);
+    registry_.number("l1", "Système", "Tige du haut l1", "", "m", &l1_, 0.3, 2.0, Level::Lycee, 2, false, true);
+    registry_.number("l2", "Système", "Tige du bas l2", "", "m", &l2_, 0.3, 2.0, Level::Lycee, 2, false, true);
+    registry_.number("g", "Système", "Pesanteur g", "", "m/s²", &gravity_, 0.5, 30.0, Level::Lycee, 2, false, true);
+    registry_.number("dt", "Calcul", "Pas de calcul dt", "", "s", &dt_, 0.001, 0.1, Level::College, 3, true, true);
+    registry_.number("duration", "Calcul", "Durée", "", "s", &durationSec_, 5.0, 60.0, Level::Etudiant, 0, false, true);
+    registry_.number("relTol", "Calcul", "Tolérance relative RK45", "", "", &relTol_, 1e-12, 0.001, Level::Chercheur, -1, true, true);
+    registry_.number("twin", "Calcul", "Écart du jumeau", "", "rad", &perturbation_, 1e-12, 0.001, Level::Chercheur, -1, true, true);
+    registry_.number("timescale", "Temps", "Vitesse du temps", "", "", &timeScale_, 0.05, 2.0, Level::Interesse, 2, true, false);
+    registry_.addSeries({"theta2_exact", "Angle du bas, référence", "rad", seriesGetter(&theta2Ref_)});
+    addSolverSeries(registry_, "theta2", "Angle du bas", "rad", [this](int k) { return &runs_[k].theta2; });
+    addSolverSeries(registry_, "energy", "Énergie (écart à t=0)", "J", [this](int k) { return &runs_[k].energy; });
+    addSolverSeries(registry_, "error", "Écart à la référence", "rad", [this](int k) { return &runs_[k].error; });
+    for (int k = 0; k < SolverSet::kFixedStep; ++k) {
+        registry_.addTable({std::string("convergence_") + kSolverIds[k], std::string("Étude de convergence (") + kSolverIds[k] + ")",
+                            [this, k](std::vector<std::string>& n, std::vector<std::vector<double>>& c) {
+                                if (convergenceDirty_) computeConvergence();
+                                n = {"dt", "error"};
+                                c = {convergence_[k].dt, convergence_[k].err};
+                            }});
+        registry_.addScalar({std::string("order_") + kSolverIds[k], std::string("Ordre mesuré (") + kSolverIds[k] + ")", "",
+                             [this, k] { if (convergenceDirty_) computeConvergence(); return convergence_[k].slope; }});
+    }
 }
 
 }  // namespace pl

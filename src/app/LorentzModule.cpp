@@ -1,4 +1,5 @@
 #include "LorentzModule.hpp"
+#include "Theme.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -47,7 +48,8 @@ std::string fmtSI(double x, const char* unit) { return strf("%.4g %s", x, unit);
 
 }  // namespace
 
-LorentzModule::LorentzModule() { reset(); }
+LorentzModule::LorentzModule() {
+    registerQuantities(); reset(); }
 
 const char* LorentzModule::explanation(Level level) const {
     switch (level) {
@@ -242,9 +244,7 @@ void LorentzModule::drawControls(const UiContext& ctx) {
             ImGui::PopStyleColor();
         }
     }
-    if (ImGui::Button(running_ ? "Pause" : "Reprendre")) running_ = !running_;
-    ImGui::SameLine();
-    if (ImGui::Button("Recommencer") || changed) reset();
+    if (changed) reset();
     if (clock_.finished) ImGui::TextDisabled("Terminé.");
 }
 
@@ -270,7 +270,7 @@ void LorentzModule::drawInvariants(const UiContext& ctx) {
         const double x = std::abs(wc_) * dtPhys_;
         ImGui::Text("ωc Δt = %.4f ; Boris tourne à %.5f ωc", x, electro::borisOmega(x, 1.0) / x);
     }
-    if (v > 0.1 * constants::c) ImGui::TextColored(ImVec4(1, 0.5f, 0.3f, 1), "Vitesse relativiste : le modèle non relativiste ne vaut plus.");
+    if (v > 0.1 * constants::c) ImGui::TextColored(theme::statusWarning, "Vitesse relativiste : le modèle non relativiste ne vaut plus.");
 
     ImGui::Spacing();
     std::vector<TableRow> rows;
@@ -337,6 +337,28 @@ void LorentzModule::drawScene(Renderer& renderer, const UiContext& ctx) {
         addArrow(arrows, corner, corner + Vec3{0.0, 3.0 * Epar_ / en, -3.0 * Eperp_ / en}, kFieldEColor);
     }
     renderer.draw(Primitive::Lines, arrows);
+}
+
+void LorentzModule::registerQuantities() {
+    registry_.onChange([this] { reset(); });
+    registry_.number("B", "Champs", "Champ B", "Champ magnétique", "T", &B_, 0.001, 2.0, Level::Vulgarisation, 3, true, true);
+    registry_.number("speed", "Champs", "Vitesse", "", "km/s", &speedKms_, 10.0, 30000.0, Level::Vulgarisation, 0, true, true);
+    registry_.number("pitch", "Champs", "Angle v-B", "Inclinaison", "deg", &pitchDeg_, 0.0, 90.0, Level::Interesse, 0, false, true);
+    registry_.number("E_perp", "Champs", "Champ E perpendiculaire", "Champ électrique", "V/m", &Eperp_, 0.0, 300000.0, Level::Interesse, 0, false, true);
+    registry_.number("E_par", "Champs", "Champ E parallèle", "", "V/m", &Epar_, -50000.0, 50000.0, Level::Lycee, 0, false, true);
+    registry_.number("steps", "Calcul", "Pas par période", "", "", &stepsPerPeriod_, 3.0, 200.0, Level::College, 0, true, true);
+    registry_.number("periods", "Calcul", "Durée", "", "périodes", &periods_, 2.0, 200.0, Level::Vulgarisation, 0, true, true);
+    registry_.number("speed_play", "Calcul", "Lecture", "", "périodes/s", &periodsPerSecond_, 0.2, 20.0, Level::Vulgarisation, 1, true, false);
+    registry_.addScalar({"omega_c", "Pulsation cyclotron", "rad/s", [this] { return wc_; }});
+    registry_.addScalar({"period", "Période cyclotron", "s", [this] { return period_; }});
+    registry_.addScalar({"larmor", "Rayon de Larmor", "m", [this] { return larmor_; }});
+    registry_.choice("species", "Particule", "Particule (0 proton, 1 électron)", 1.0, [this] { return static_cast<double>(species_); },
+                     [this](double v) { species_ = static_cast<int>(v); }, true, 0, Level::Vulgarisation);
+    static const char* const kMethods[kMethodCount] = {"euler", "rk4", "boris"};
+    for (int m = 0; m < kMethodCount; ++m) {
+        registry_.addSeries({std::string("drift_") + kMethods[m], std::string("Dérive d'énergie (") + kMethods[m] + ")", "", seriesGetter(&runs_[m].drift)});
+        registry_.addSeries({std::string("error_") + kMethods[m], std::string("Écart à la solution exacte (") + kMethods[m] + ")", "", seriesGetter(&runs_[m].error)});
+    }
 }
 
 }  // namespace pl

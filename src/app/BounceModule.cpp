@@ -31,6 +31,7 @@ std::vector<Vertex> circle(double cx, double cy, double r, double scale, const f
 }  // namespace
 
 BounceModule::BounceModule() {
+    registerQuantities();
     reset();
 }
 
@@ -347,12 +348,6 @@ void BounceModule::drawControls(const UiContext& ctx) {
     if (changed) reset();
 
     ImGui::SeparatorText("Temps");
-    if (ImGui::Button(running_ && !clock_.finished ? "Pause" : "Lecture")) {
-        if (clock_.finished) reset();
-        else running_ = !running_;
-    }
-    ImGui::SameLine();
-    if (ImGui::Button("Recommencer")) reset();
     pushSliderWidth();
     if (interesse) sliderD("Vitesse du temps", &timeScale_, 0.05, 2.0, "x%.2f", ImGuiSliderFlags_Logarithmic);
     popSliderWidth();
@@ -699,6 +694,43 @@ void BounceModule::drawScene(Renderer& renderer, const UiContext& ctx) {
             const float dx = static_cast<float>(ex[4 + 2 * b]) * 0.8f, dz = -static_cast<float>(ex[5 + 2 * b]) * 0.8f;
             renderer.draw(Primitive::Lines, {{px, 0.0f, pz, kVelocityColor[0], kVelocityColor[1], kVelocityColor[2]}, {px + dx, 0.0f, pz + dz, kVelocityColor[0], kVelocityColor[1], kVelocityColor[2]}});
         }
+    }
+}
+
+void BounceModule::registerQuantities() {
+    registry_.onChange([this] { reset(); });
+    registry_.number("e", "Balle", "Restitution e", "Rebond (mou ↔ vif)", "", &restitution_, 0.0, 1.0, Level::Vulgarisation, 2, false, true);
+    registry_.number("height", "Balle", "Hauteur de chute", "", "m", &height_, 0.5, 5.0, Level::Vulgarisation, 1, false, true);
+    registry_.number("vx", "Balle", "Vitesse horizontale", "", "m/s", &horizontal_, 0.0, 4.0, Level::Interesse, 1, false, true);
+    registry_.number("drag", "Balle", "Résistance k", "", "1/s", &drag_, 0.0, 2.0, Level::Etudiant, 2, false, true);
+    registry_.number("rest_speed", "Balle", "Seuil d'arrêt", "", "m/s", &restSpeed_, 1e-06, 0.01, Level::Chercheur, -1, true, true);
+    registry_.number("e_balls", "Billes", "Restitution e", "Choc (mou ↔ vif)", "", &restitutionBalls_, 0.0, 1.0, Level::Vulgarisation, 2, false, true);
+    registry_.number("impact", "Billes", "Décalage", "", "m", &impact_, -1.2, 1.2, Level::Vulgarisation, 2, false, true);
+    registry_.number("mass_ratio", "Billes", "Masse bille 2 (x)", "", "", &massRatio_, 0.25, 4.0, Level::Lycee, 2, true, true);
+    registry_.number("approach", "Billes", "Vitesse bille 1", "", "m/s", &approach_, 1.0, 6.0, Level::Lycee, 1, false, true);
+    registry_.number("dt", "Calcul", "Pas de calcul dt", "", "s", &dt_, 0.002, 0.1, Level::College, 3, true, true);
+    registry_.number("relTol", "Calcul", "Tolérance relative RK45", "", "", &relTol_, 1e-10, 0.001, Level::Chercheur, -1, true, true);
+    registry_.number("timescale", "Temps", "Vitesse du temps", "", "", &timeScale_, 0.05, 2.0, Level::Interesse, 2, true, false);
+    registry_.addSeries({"primary_exact", "Courbe exacte 1", "", seriesGetter(&exactPrimary_)});
+    registry_.addSeries({"secondary_exact", "Courbe exacte 2", "", seriesGetter(&exactSecondary_)});
+    registry_.addSeries({"energy_exact", "Énergie exacte", "J", seriesGetter(&exactEnergy_)});
+    addSolverSeries(registry_, "primary", "Courbe 1", "", [this](int k) { return &runs_[k].primary; });
+    addSolverSeries(registry_, "secondary", "Courbe 2", "", [this](int k) { return &runs_[k].secondary; });
+    addSolverSeries(registry_, "error", "Écart à l'exacte", "", [this](int k) { return &runs_[k].error; });
+    addSolverSeries(registry_, "energy", "Énergie", "J", [this](int k) { return &runs_[k].energy; });
+    registry_.choice("scenario", "Scénario", "Scénario (0 balle, 1 deux billes)", 1.0, [this] { return static_cast<double>(scenario_); },
+                     [this](double v) { scenario_ = static_cast<Scenario>(static_cast<int>(v)); }, true);
+    registry_.choice("model", "Calcul", "Modèle (0 naïf, 1 événement)", 1.0, [this] { return static_cast<double>(model_); },
+                     [this](double v) { model_ = static_cast<ContactModel>(static_cast<int>(v)); }, true);
+    for (int k = 0; k < SolverSet::kFixedStep; ++k) {
+        registry_.addTable({std::string("convergence_") + kSolverIds[k], std::string("Étude de convergence (") + kSolverIds[k] + ")",
+                            [this, k](std::vector<std::string>& n, std::vector<std::vector<double>>& c) {
+                                if (convergenceDirty_) computeConvergence();
+                                n = {"x", "error"};
+                                c = {convergence_[k].x, convergence_[k].y};
+                            }});
+        registry_.addScalar({std::string("order_") + kSolverIds[k], std::string("Ordre mesuré (") + kSolverIds[k] + ")", "",
+                             [this, k] { if (convergenceDirty_) computeConvergence(); return convergence_[k].slope; }});
     }
 }
 

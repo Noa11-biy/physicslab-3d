@@ -25,7 +25,8 @@ void rampColor(double t, float c[3]) {
 
 }  // namespace
 
-CoilsModule::CoilsModule() { reset(); }
+CoilsModule::CoilsModule() {
+    registerQuantities(); reset(); }
 
 const char* CoilsModule::explanation(Level level) const {
     switch (level) {
@@ -304,6 +305,22 @@ void CoilsModule::drawScene(Renderer& renderer, const UiContext&) {
     renderer.draw(Primitive::Lines, rings_);
     renderer.draw(Primitive::Lines, arrows_);
     for (const auto& l : lines_) renderer.draw(Primitive::LineStrip, l);
+}
+
+void CoilsModule::registerQuantities() {
+    registry_.onChange([this] { reset(); });
+    registry_.number("I", "Bobines", "Courant I", "Courant", "A", &current_, 0.1, 10.0, Level::Vulgarisation, 2, true, true);
+    registry_.number("N", "Bobines", "Nombre de tours N", "Tours de fil", "", &turns_, 1.0, 500.0, Level::Vulgarisation, 0, true, true);
+    registry_.number("spacing", "Bobines", "Écart d / R", "Écart entre les boucles", "", &spacing_, 0.3, 2.2, Level::Lycee, 2, false, true);
+    registry_.number("length", "Bobines", "Longueur L / R", "Longueur", "", &solenoidLength_, 2.0, 24.0, Level::Lycee, 1, false, true);
+    registry_.number("R", "Bobines", "Rayon R", "", "m", &radius_, 0.02, 0.3, Level::College, 3, false, true);
+    registry_.addScalar({"center_measured", "Champ au centre mesuré", "T", [this] { return centerMeasured_; }});
+    registry_.addScalar({"center_formula", "Champ au centre (formule)", "T", [this] { return centerFormula(); }});
+    registry_.addSeries({"axis", "Champ sur l'axe", "mT", seriesGetter(&axisSeries_)});
+    registry_.addSeries({"axis_uniform", "Champ uniforme de référence", "mT", seriesGetter(&axisUniform_)});
+    registry_.addSeries({"radial", "Champ en fonction du rayon", "", seriesGetter(&radialSeries_)});
+    registry_.choice("preset", "Bobines", "Disposition (0 boucle, 1 Helmholtz, 2 courants opposés, 3 solénoïde)", 3.0, [this] { return static_cast<double>(preset_); },
+                     [this](double v) { preset_ = static_cast<int>(v); }, true, 0, Level::Vulgarisation);
 }
 
 }  // namespace pl

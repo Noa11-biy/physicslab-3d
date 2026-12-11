@@ -24,6 +24,8 @@ public:
     const char* title() const override { return "O3 - Cuve à ondes : réflexion et réfraction"; }
     const char* explanation(Level level) const override;
 
+    Registry* registry() override { return &registry_; }
+
     void reset() override;
     void update(double frameSeconds) override;
 
@@ -37,6 +39,8 @@ public:
     void frameCamera(Camera& camera) const override;
 
 private:
+    void registerQuantities();
+    Registry registry_;
     enum Medium { kUniform = 0, kInterface, kLens };
     enum Source { kPoint = 0, kPacket };
     enum Backend { kCpu = 0, kGpu, kBoth };

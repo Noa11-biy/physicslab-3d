@@ -1,4 +1,5 @@
 #include "StringModule.hpp"
+#include "Theme.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -29,7 +30,8 @@ void addSegment(std::vector<Vertex>& v, float x0, float y0, float z0, float x1, 
 
 }  // namespace
 
-StringModule::StringModule() { reset(); }
+StringModule::StringModule() {
+    registerQuantities(); reset(); }
 
 int StringModule::probeBead() const { return std::clamp(static_cast<int>(std::lround(0.29 * (beads_ + 1))), 1, beads_) - 1; }
 
@@ -203,7 +205,7 @@ void StringModule::drawControls(const UiContext& ctx) {
         const double limit = stabilityFactorLimit();
         const bool unstable = limit == 0.0 || dtFactor_ > limit;
         if (unstable) {
-            ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(1.0f, 0.45f, 0.35f, 1.0f));
+            ImGui::PushStyleColor(ImGuiCol_Text, theme::statusError);
             if (limit == 0.0) ImGui::TextWrapped("Euler explicite est instable pour tout pas : l'énergie grandit à chaque pas.");
             else ImGui::TextWrapped("dt = %.3f × a/c dépasse la limite %.3f de cette méthode : le calcul est instable.", dtFactor_, limit);
             ImGui::PopStyleColor();
@@ -214,18 +216,12 @@ void StringModule::drawControls(const UiContext& ctx) {
     if (changed) reset();
 
     ImGui::SeparatorText("Temps");
-    if (ImGui::Button(running_ && !finished_ ? "Pause" : "Lecture")) {
-        if (finished_) reset();
-        else running_ = !running_;
-    }
-    ImGui::SameLine();
-    if (ImGui::Button("Recommencer")) reset();
     pushSliderWidth();
     if (interesse) sliderD("Vitesse du temps", &timeScale_, 0.05, 4.0, "x%.2f", ImGuiSliderFlags_Logarithmic);
     popSliderWidth();
 
     if (diverged_) {
-        ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(1.0f, 0.45f, 0.35f, 1.0f));
+        ImGui::PushStyleColor(ImGuiCol_Text, theme::statusError);
         ImGui::TextWrapped("Le calcul a explosé : le pas de temps est trop grand pour cette méthode (voir « Calcul »).");
         ImGui::PopStyleColor();
     }
@@ -495,6 +491,26 @@ const char* StringModule::explanation(Level level) const {
                    "Fréquences lues par FFT (fenêtre de Hann, interpolation parabolique de ln|X|) : accord avec ω_n / 2π à 2e-6 (solution exacte) et 1e-5 (RK4). Les harmoniques absents d'un pincement à L/m sont exactement nuls si N+1 est multiple de m.";
     }
     return "";
+}
+
+void StringModule::registerQuantities() {
+    registry_.onChange([this] { reset(); });
+    registry_.number("pluck", "Corde", "Pincement x0 / L", "Où pincer la corde", "", &pluckPos_, 0.05, 0.5, Level::Vulgarisation, 3, false, true);
+    registry_.number("tension", "Corde", "Tension T", "Tension de la corde", "N", &tension_, 0.5, 20.0, Level::Vulgarisation, 2, true, true);
+    registry_.number("density", "Corde", "Masse linéique μ", "Épaisseur (masse)", "kg/m", &density_, 0.2, 5.0, Level::Vulgarisation, 2, true, true);
+    registry_.number("length", "Corde", "Longueur L", "", "m", &length_, 0.5, 2.0, Level::Lycee, 2, false, true);
+    registry_.number("height", "Corde", "Hauteur h", "", "m", &height_, 0.02, 0.25, Level::Lycee, 3, false, true);
+    registry_.number("dt_factor", "Calcul", "Pas dt (× a / c)", "", "", &dtFactor_, 0.05, 1.8, Level::Lycee, 3, true, true);
+    registry_.number("timescale", "Temps", "Vitesse du temps", "", "", &timeScale_, 0.05, 4.0, Level::Interesse, 2, true, false);
+    registry_.addSeries({"probe", "Masse observée", "m", seriesGetter(&probe_)});
+    registry_.addSeries({"probe_exact", "Masse observée, exacte", "m", seriesGetter(&probeExact_)});
+    registry_.addSeries({"drift", "Dérive d'énergie", "", seriesGetter(&drift_)});
+    registry_.choice("mode", "Corde", "Mode de départ (0 = pincement)", 12.0, [this] { return static_cast<double>(startMode_); },
+                     [this](double v) { startMode_ = static_cast<int>(v); }, true, 0, Level::Vulgarisation);
+    registry_.choice("beads", "Calcul", "Nombre de masses N", 200.0, [this] { return static_cast<double>(beads_); },
+                     [this](double v) { beads_ = static_cast<int>(v); }, true, 8, Level::Lycee);
+    registry_.choice("solver", "Calcul", "Schéma (0 à 3)", 3.0, [this] { return static_cast<double>(solverIndex_); },
+                     [this](double v) { solverIndex_ = static_cast<int>(v); }, true, 0, Level::Lycee);
 }
 
 }  // namespace pl
