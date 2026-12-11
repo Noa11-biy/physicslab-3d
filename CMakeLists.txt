@@ -90,6 +90,7 @@ add_executable(physicslab
     src/app/Application.cpp
     src/app/UiCommon.cpp
     src/app/EditorPanels.cpp
+    src/app/Theme.cpp
     src/app/ProjectRunner.cpp
     src/app/SceneModule.cpp
     src/app/BlockDiagramModule.cpp
@@ -121,7 +122,8 @@ add_executable(physicslab
     src/app/DipoleModule.cpp)
 target_link_libraries(physicslab PRIVATE physicslab_core physicslab_render physicslab_script glfw imgui implot)
 target_compile_definitions(physicslab PRIVATE
-    PHYSICSLAB_SHADER_DIR="${CMAKE_SOURCE_DIR}/shaders")
+    PHYSICSLAB_SHADER_DIR="${CMAKE_SOURCE_DIR}/shaders"
+    PHYSICSLAB_ASSET_DIR="${CMAKE_SOURCE_DIR}/assets")
 physicslab_warnings(physicslab)
 
 # --- Tests ---

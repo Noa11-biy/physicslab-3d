@@ -23,6 +23,7 @@
 #include "DispersionModule.hpp"
 #include "EditorPanels.hpp"
 #include "ModuleFactory.hpp"
+#include "Theme.hpp"
 #include "physicslab/core/Png.hpp"
 #include "physicslab/script/LuaHost.hpp"
 #include "BlockDiagramModule.hpp"
@@ -64,62 +65,6 @@
 
 namespace pl {
 namespace {
-
-void applyTheme(float scale) {
-    ImGui::StyleColorsDark();
-    ImGuiStyle& s = ImGui::GetStyle();
-    s.WindowRounding = 6.0f;
-    s.ChildRounding = 4.0f;
-    s.FrameRounding = 4.0f;
-    s.PopupRounding = 4.0f;
-    s.GrabRounding = 4.0f;
-    s.TabRounding = 4.0f;
-    s.WindowBorderSize = 0.0f;
-    s.FrameBorderSize = 0.0f;
-    s.WindowPadding = ImVec2(12.0f, 10.0f);
-    s.FramePadding = ImVec2(8.0f, 5.0f);
-    s.ItemSpacing = ImVec2(8.0f, 7.0f);
-
-    const ImVec4 bg(0.105f, 0.115f, 0.135f, 0.96f);
-    const ImVec4 panel(0.15f, 0.165f, 0.19f, 1.0f);
-    const ImVec4 accent(0.20f, 0.60f, 0.78f, 1.0f);
-    const ImVec4 accentHi(0.27f, 0.70f, 0.88f, 1.0f);
-    ImVec4* c = s.Colors;
-    c[ImGuiCol_WindowBg] = bg;
-    c[ImGuiCol_PopupBg] = ImVec4(0.12f, 0.13f, 0.15f, 0.98f);
-    c[ImGuiCol_MenuBarBg] = ImVec4(0.09f, 0.10f, 0.12f, 1.0f);
-    c[ImGuiCol_TitleBg] = ImVec4(0.09f, 0.10f, 0.12f, 1.0f);
-    c[ImGuiCol_TitleBgActive] = ImVec4(0.11f, 0.12f, 0.14f, 1.0f);
-    c[ImGuiCol_FrameBg] = panel;
-    c[ImGuiCol_FrameBgHovered] = ImVec4(0.19f, 0.21f, 0.25f, 1.0f);
-    c[ImGuiCol_FrameBgActive] = ImVec4(0.22f, 0.24f, 0.29f, 1.0f);
-    c[ImGuiCol_SliderGrab] = accent;
-    c[ImGuiCol_SliderGrabActive] = accentHi;
-    c[ImGuiCol_CheckMark] = accentHi;
-    c[ImGuiCol_Button] = ImVec4(0.17f, 0.36f, 0.46f, 1.0f);
-    c[ImGuiCol_ButtonHovered] = ImVec4(0.20f, 0.46f, 0.58f, 1.0f);
-    c[ImGuiCol_ButtonActive] = accent;
-    c[ImGuiCol_Header] = ImVec4(0.17f, 0.36f, 0.46f, 0.55f);
-    c[ImGuiCol_HeaderHovered] = ImVec4(0.20f, 0.46f, 0.58f, 0.80f);
-    c[ImGuiCol_HeaderActive] = accent;
-    c[ImGuiCol_Tab] = panel;
-    c[ImGuiCol_TabHovered] = accent;
-    c[ImGuiCol_TabSelected] = ImVec4(0.17f, 0.36f, 0.46f, 1.0f);
-    c[ImGuiCol_DockingPreview] = ImVec4(0.20f, 0.60f, 0.78f, 0.45f);
-    s.ScaleAllSizes(scale);
-}
-
-void loadFont(ImGuiIO& io, float size) {
-    // Police système lisible (accents, symboles) ; à défaut, la police intégrée d'ImGui.
-    const char* candidates[] = {
-        "C:/Windows/Fonts/segoeui.ttf",
-        "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
-        "/usr/share/fonts/TTF/DejaVuSans.ttf",
-    };
-    for (const char* path : candidates) {
-        if (std::filesystem::exists(path) && io.Fonts->AddFontFromFileTTF(path, size)) return;
-    }
-}
 
 class App {
 public:
@@ -223,8 +168,8 @@ void App::initImGui() {
     float xs = 1.0f, ys = 1.0f;
     glfwGetWindowContentScale(window_, &xs, &ys);
     uiScale_ = std::max(1.0f, xs);
-    loadFont(io, 17.0f * uiScale_);
-    applyTheme(uiScale_);
+    theme::loadFonts(io, uiScale_);
+    theme::apply(uiScale_);
 
     ImGui_ImplGlfw_InitForOpenGL(window_, true);
     ImGui_ImplOpenGL3_Init("#version 450");
