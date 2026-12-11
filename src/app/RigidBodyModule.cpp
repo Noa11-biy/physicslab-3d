@@ -1,4 +1,5 @@
 #include "RigidBodyModule.hpp"
+#include "Theme.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -547,7 +548,7 @@ void RigidBodyModule::drawControls(const UiContext& ctx) {
     if (college) ImGui::Text("t = %.2f / %.1f s", clock_.time, duration_);
     for (int m = 0; m < kMethodCount; ++m) {
         if (isShown(level, m) && runs_[m].diverged) {
-            ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(1.0f, 0.45f, 0.40f, 1.0f));
+            ImGui::PushStyleColor(ImGuiCol_Text, theme::statusError);
             ImGui::TextWrapped("%s : le calcul a divergé (pas trop grand pour ce schéma).", label(level, m).c_str());
             ImGui::PopStyleColor();
         }

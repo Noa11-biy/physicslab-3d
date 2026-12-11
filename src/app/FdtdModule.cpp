@@ -1,4 +1,5 @@
 #include "FdtdModule.hpp"
+#include "Theme.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -200,7 +201,7 @@ void FdtdModule::drawInvariants(const UiContext& ctx) {
             const double r = reflected_ / incident_, t = transmitted_ / incident_;
             ImGui::Text("Mesuré : r = %.5f, t = %.5f", r, t);
             if (atLeast(level, Level::Lycee)) ImGui::Text("R + T = %.5f (énergie)", r * r + n * t * t);
-            if (!pml_) ImGui::TextColored(ImVec4(1, 0.6f, 0.3f, 1), "Murs : les réflexions du bord faussent la mesure.");
+            if (!pml_) ImGui::TextColored(theme::statusWarning, "Murs : les réflexions du bord faussent la mesure.");
         } else {
             ImGui::TextDisabled("Mesure à la fin du calcul…");
         }

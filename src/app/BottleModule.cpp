@@ -1,4 +1,5 @@
 #include "BottleModule.hpp"
+#include "Theme.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -215,7 +216,7 @@ void BottleModule::drawInvariants(const UiContext& ctx) {
         ImGui::Spacing();
         ImGui::TextDisabled("Particule suivie (angle %.0f°)", trackedDeg_);
         if (a < bottle_.lossConeAngle()) {
-            ImGui::TextColored(ImVec4(1, 0.6f, 0.3f, 1), "Dans le cône de perte : elle sort.");
+            ImGui::TextColored(theme::statusWarning, "Dans le cône de perte : elle sort.");
         } else {
             ImGui::Text("Rebroussement : prévu %.3f m, mesuré %.3f m", bottle_.mirrorPoint(a), zmaxSeen_);
             ImGui::Text("Période de rebond : prévue %.4g s", bottle_.bouncePeriod(v, a));

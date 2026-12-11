@@ -1,4 +1,5 @@
 #include "CoulombModule.hpp"
+#include "Theme.hpp"
 
 #include <algorithm>
 #include <chrono>
@@ -268,7 +269,7 @@ void CoulombModule::drawControls(const UiContext& ctx) {
     }
     popSliderWidth();
     if (changed) reset();
-    if (scenario_ == kPlasma && useGpu_ && !gpuOk_) ImGui::TextColored(ImVec4(1, 0.5f, 0.3f, 1), "GPU indisponible : calcul sur processeur.");
+    if (scenario_ == kPlasma && useGpu_ && !gpuOk_) ImGui::TextColored(theme::statusWarning, "GPU indisponible : calcul sur processeur.");
 }
 
 void CoulombModule::drawInvariants(const UiContext& ctx) {

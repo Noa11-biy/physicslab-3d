@@ -23,6 +23,9 @@ struct AppOptions {
     std::string capturePath;
     int captureFrames = 40;
     int captureWidth = 1920, captureHeight = 1080;
+    std::string thumbnailsDir;   // génère assets/thumbnails : une vignette 320x180 par simulation, sans fenêtre visible
+    bool levelSet = false, simSet = false;   // donnés en ligne de commande : ils l'emportent sur la session précédente
+    bool openBrowser = false, welcome = false;   // captures : navigateur ou écran d'accueil à l'ouverture
     int simple = -1;   // mode Simple (1) ou Complet (0) ; -1 : celui de la session précédente
 };
 

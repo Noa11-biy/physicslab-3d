@@ -1,4 +1,5 @@
 #include "WaveModule.hpp"
+#include "Theme.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -212,7 +213,7 @@ void WaveModule::drawControls(const UiContext& ctx) {
         }
         popSliderWidth();
         if (cfl > cflLimit()) {
-            ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(1.0f, 0.45f, 0.35f, 1.0f));
+            ImGui::PushStyleColor(ImGuiCol_Text, theme::statusError);
             ImGui::TextWrapped("C = %.3f dépasse la limite %.4f de cette grille : le calcul est instable.", cfl, cflLimit());
             ImGui::PopStyleColor();
         }
@@ -225,7 +226,7 @@ void WaveModule::drawControls(const UiContext& ctx) {
     popSliderWidth();
 
     if (diverged_) {
-        ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(1.0f, 0.45f, 0.35f, 1.0f));
+        ImGui::PushStyleColor(ImGuiCol_Text, theme::statusError);
         ImGui::TextWrapped("Le calcul a explosé : le pas de temps est trop grand pour la taille des cases (C trop grand).");
         ImGui::PopStyleColor();
     }

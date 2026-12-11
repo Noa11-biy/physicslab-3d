@@ -1,4 +1,5 @@
 #include "DipoleModule.hpp"
+#include "Theme.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -182,7 +183,7 @@ void DipoleModule::drawInvariants(const UiContext& ctx) {
     if (measured_) {
         ImGui::Text("Puissance mesurée : %.4g W", measuredPower_);
         ImGui::Text("Rapport mesurée / théorique : %.4f", measuredPower_ / pTheory);
-        if (!pml_) ImGui::TextColored(ImVec4(1, 0.6f, 0.3f, 1), "Murs : l'énergie revient et fausse la mesure.");
+        if (!pml_) ImGui::TextColored(theme::statusWarning, "Murs : l'énergie revient et fausse la mesure.");
     } else {
         ImGui::TextDisabled("Mesure après 8 périodes…");
     }

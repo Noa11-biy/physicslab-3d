@@ -32,9 +32,19 @@ int main() {
     const std::uint32_t len = (png[idat] << 24) | (png[idat + 1] << 16) | (png[idat + 2] << 8) | png[idat + 3];
     const std::uint32_t stored = (png[idat + 8 + len] << 24) | (png[idat + 9 + len] << 16) | (png[idat + 10 + len] << 8) | png[idat + 11 + len];
     CHECK(stored == crc32(&png[idat + 4], len + 4));
+    // relecture : les octets reviennent à l'identique
+    int rw = 0, rh = 0;
+    std::vector<std::uint8_t> back;
+    CHECK(decodeStoredPng(png, rw, rh, back) && rw == 3 && rh == 2 && back == rgba);
+    std::vector<std::uint8_t> bad = png;
+    bad[8 + 4] = 'X';   // type de bloc inconnu : IHDR devient illisible
+    CHECK(!decodeStoredPng(bad, rw, rh, back));
+    CHECK(!decodeStoredPng({}, rw, rh, back));
     // image grande : plusieurs blocs de 65535 octets au plus
     std::vector<std::uint8_t> big(200 * 200 * 4, 77);
+    for (std::size_t i = 3; i < big.size(); i += 4) big[i] = 255;   // l'alpha n'est pas conservé : relu à 255
     CHECK(encodePng(big.data(), 200, 200).size() > 200 * 200 * 3);
+    CHECK(decodeStoredPng(encodePng(big.data(), 200, 200), rw, rh, back) && back == big);
     std::printf(failures ? "%d echec(s)\n" : "png : OK\n", failures);
     return failures ? 1 : 0;
 }

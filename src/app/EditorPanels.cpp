@@ -91,7 +91,7 @@ void drawPlotPanel(const Registry& registry, PlotState& st) {
         }
         data.push_back(std::move(s));
     }
-    if (!note.empty()) ImGui::TextColored(ImVec4(1.0f, 0.6f, 0.3f, 1.0f), "Non tracées :%s", note.c_str());
+    if (!note.empty()) ImGui::TextColored(theme::statusWarning, "Non tracées :%s", note.c_str());
 
     if (ImPlot::BeginPlot("##trace", ImVec2(-1.0f, -ImGui::GetFrameHeightWithSpacing() * 1.2f))) {
         ImPlot::SetupAxes(st.xSource < 0 ? "t" : list[st.xSource].label.c_str(), "", ImPlotAxisFlags_AutoFit, ImPlotAxisFlags_AutoFit);

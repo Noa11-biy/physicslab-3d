@@ -1,4 +1,5 @@
 #include "LorentzModule.hpp"
+#include "Theme.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -269,7 +270,7 @@ void LorentzModule::drawInvariants(const UiContext& ctx) {
         const double x = std::abs(wc_) * dtPhys_;
         ImGui::Text("ωc Δt = %.4f ; Boris tourne à %.5f ωc", x, electro::borisOmega(x, 1.0) / x);
     }
-    if (v > 0.1 * constants::c) ImGui::TextColored(ImVec4(1, 0.5f, 0.3f, 1), "Vitesse relativiste : le modèle non relativiste ne vaut plus.");
+    if (v > 0.1 * constants::c) ImGui::TextColored(theme::statusWarning, "Vitesse relativiste : le modèle non relativiste ne vaut plus.");
 
     ImGui::Spacing();
     std::vector<TableRow> rows;

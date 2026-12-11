@@ -1,4 +1,5 @@
 #include "RlcModule.hpp"
+#include "Theme.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -231,7 +232,7 @@ void RlcModule::drawInvariants(const UiContext& ctx) {
     ImGui::Text("Facteur de qualité Q = %.3f", c.quality());
     if (atLeast(level, Level::Lycee)) {
         if (c.quality() > 0.5) ImGui::Text("Pseudo-période = %.4g s, γ = %.1f /s", 2.0 * constants::pi / c.dampedOmega(), c.gamma());
-        else ImGui::TextColored(ImVec4(1, 0.6f, 0.3f, 1), "Q < 1/2 : pas d'oscillation (apériodique)");
+        else ImGui::TextColored(theme::statusWarning, "Q < 1/2 : pas d'oscillation (apériodique)");
         double lo, hi;
         c.halfPower(lo, hi);
         ImGui::Text("Bande passante : %.1f rad/s (R/L)", hi - lo);

@@ -1,4 +1,5 @@
 #include "DispersionModule.hpp"
+#include "Theme.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -275,7 +276,7 @@ void DispersionModule::drawControls(const UiContext& ctx) {
         }
     }
     if (interesse && cfl > cflLimit() + 1e-12) {
-        ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(1.0f, 0.45f, 0.35f, 1.0f));
+        ImGui::PushStyleColor(ImGuiCol_Text, theme::statusError);
         if (college) ImGui::TextWrapped("C = %.3f dépasse la limite %.4f : l'onde saute plus d'une case par pas, le calcul explose.", cfl, cflLimit());
         else ImGui::TextWrapped("Pas de temps trop grand : le calcul va exploser.");
         ImGui::PopStyleColor();
@@ -288,7 +289,7 @@ void DispersionModule::drawControls(const UiContext& ctx) {
     popSliderWidth();
 
     if (diverged_) {
-        ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(1.0f, 0.45f, 0.35f, 1.0f));
+        ImGui::PushStyleColor(ImGuiCol_Text, theme::statusError);
         ImGui::TextWrapped("Le calcul a explosé : le pas de temps est trop grand pour la taille des cases (voir « Stabilité » dans Invariants au niveau 6).");
         ImGui::PopStyleColor();
     }
@@ -427,7 +428,7 @@ void DispersionModule::drawGraphs(const UiContext& ctx) {
                 if (atLeast(level, Level::Lycee)) ImPlot::PlotLine("phase, espace seul (C → 0)", xs.data(), chain.data(), n, lineSpec(kBlue));
                 const double k0 = carrierPhase();
                 ImPlot::PlotInfLines(shape_ == kPacket ? "porteuse du paquet" : "porteuse de référence", &k0, 1,
-                                     ImPlotSpec(ImPlotProp_LineColor, ImVec4(0.8f, 0.8f, 0.8f, 0.8f)));
+                                     ImPlotSpec(ImPlotProp_LineColor, theme::textSecondary));
                 ImPlot::EndPlot();
             } else if (dimension_ == 2 && ImPlot::BeginPlot("Vitesse de phase selon la direction")) {
                 ImPlot::SetupAxes("angle θ du vecteur d'onde (°)", "v_phase / c", 0, 0);

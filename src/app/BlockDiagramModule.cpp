@@ -1,4 +1,5 @@
 #include "BlockDiagramModule.hpp"
+#include "Theme.hpp"
 
 #include "IconsLucide.hpp"
 
@@ -235,8 +236,8 @@ void BlockDiagramModule::drawControls(const UiContext& ctx) {
     if (drawParams(registry_, ctx.level, "Calcul")) rebuildSim();
     popSliderWidth();
 
-    if (sim_ && !sim_->ok()) ImGui::TextColored(ImVec4(1.0f, 0.45f, 0.35f, 1.0f), "%s", sim_->error().c_str());
-    else if (sim_) for (const std::string& w : sim_->warnings()) ImGui::TextColored(ImVec4(1.0f, 0.8f, 0.3f, 1.0f), "%s", w.c_str());
+    if (sim_ && !sim_->ok()) ImGui::TextColored(theme::statusError, "%s", sim_->error().c_str());
+    else if (sim_) for (const std::string& w : sim_->warnings()) ImGui::TextColored(theme::statusWarning, "%s", w.c_str());
 }
 
 void BlockDiagramModule::drawInvariants(const UiContext&) {

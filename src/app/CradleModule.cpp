@@ -1,4 +1,5 @@
 #include "CradleModule.hpp"
+#include "Theme.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -347,7 +348,7 @@ void CradleModule::drawControls(const UiContext& ctx) {
     popSliderWidth();
     if (college) ImGui::Text("t = %.3f / %.2f s", clock_.time, duration_);
     if (diverged_) {
-        ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(1.0f, 0.45f, 0.40f, 1.0f));
+        ImGui::PushStyleColor(ImGuiCol_Text, theme::statusError);
         ImGui::TextWrapped("Le calcul a divergé : le pas est trop grand pour ce schéma (l'énergie explose). Augmentez les pas par contact ou changez de schéma.");
         ImGui::PopStyleColor();
     }

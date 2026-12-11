@@ -1,4 +1,5 @@
 #include "ProjectileModule.hpp"
+#include "Theme.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -242,7 +243,7 @@ void ProjectileModule::drawControls(const UiContext& ctx) {
     }
     if (landed_) {
         ImGui::Spacing();
-        ImGui::TextColored(ImVec4(1.0f, 0.75f, 0.3f, 1.0f), "Impact au sol !");
+        ImGui::TextColored(theme::statusWarning, "Impact au sol !");
         if (college) ImGui::Text("portée = %.2f m, durée = %.3f s", problem_.position(landingTime_).x, landingTime_);
     }
 }

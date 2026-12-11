@@ -21,6 +21,7 @@
 #include <implot.h>
 
 #include "DispersionModule.hpp"
+#include "Browser.hpp"
 #include "Catalog.hpp"
 #include "EditorPanels.hpp"
 #include "IconsLucide.hpp"
@@ -85,6 +86,9 @@ private:
     void drawSimulationsPanel();
     void restart();
     void handleShortcuts();
+    void startup();
+    bool writeThumbnail(const std::string& dir, int sim, int fbW, int fbH);
+    void drawOverlays();
     void setStatus(int kind, std::string text) { statusKind_ = kind; statusText_ = std::move(text); }
     void setLevel(Level l);
     void activate(int index);
@@ -109,6 +113,12 @@ private:
     bool paused_ = false;
     bool simple_ = false;                    // mode Simple (classe) ou Complet
     bool openBrowser_ = false;
+    bool welcome_ = false;
+    bool startupDone_ = false;
+    bool browserWasOpen_ = false;
+    AppOptions opts_;
+    Prefs prefs_;
+    BrowserState browser_;
     bool focusExplanation_ = false;
     int focusBlocks_ = 0;                    // images pendant lesquelles on demande le focus (le dock met une image à se former)
     struct Visibility { bool simulations = true, outliner = true, graphs = true, traces = true, analysis = true, console = true; } vis_;
@@ -118,6 +128,8 @@ private:
     bool pointerCaptured_ = false;          // un module garde la souris (glisser une particule)
     bool captureMode_ = false;
     bool captureFailed_ = false;
+    bool thumbMode_ = false;
+    int thumbSim_ = 1, thumbFrames_ = 0;
     std::vector<PlotState> plotStates_;     // un jeu de réglages de tracé par module
 
     // pédagogie et simulations
@@ -206,6 +218,8 @@ void App::shutdown() {
 void App::activate(int index) {
     active_ = index;
     paused_ = false;
+    prefs_.touch(index + 1);
+    ImGui::MarkIniSettingsDirty();
     if (index + 1 == 27) focusBlocks_ = 4;   // le diagramme de blocs est l'objet de cette simulation : premier onglet du bas
     modules_[active_]->frameCamera(camera_);
 }
@@ -396,11 +410,89 @@ void App::restart() {
     statusText_.clear();
 }
 
-void App::setLevel(Level l) { level_ = l; }
+void App::setLevel(Level l) {
+    level_ = l;
+    prefs_.level = static_cast<int>(l) + 1;
+    ImGui::MarkIniSettingsDirty();
+}
+
+// Vignette 16:9 de 320x180 : la vue 3D de la dernière image, recadrée au centre et réduite (moyenne par blocs).
+bool App::writeThumbnail(const std::string& dir, int sim, int fbW, int fbH) {
+    if (viewRect_.w < 32 || viewRect_.h < 18) return false;
+    std::vector<std::uint8_t> px(static_cast<std::size_t>(fbW) * fbH * 4);
+    glReadBuffer(GL_BACK);
+    glReadPixels(0, 0, fbW, fbH, GL_RGBA, GL_UNSIGNED_BYTE, px.data());
+    // zone source : centre de la vue, au format 16:9 (viewRect_ a l'origine en haut à gauche, glReadPixels en bas à gauche)
+    int sw = viewRect_.w, sh = viewRect_.w * 9 / 16;
+    if (sh > viewRect_.h) { sh = viewRect_.h; sw = viewRect_.h * 16 / 9; }
+    const int sx = viewRect_.x + (viewRect_.w - sw) / 2, sy = viewRect_.y + (viewRect_.h - sh) / 2;
+    constexpr int kW = 320, kH = 180;
+    std::vector<std::uint8_t> out(static_cast<std::size_t>(kW) * kH * 4, 255);
+    for (int y = 0; y < kH; ++y)
+        for (int x = 0; x < kW; ++x) {
+            const int x0 = sx + x * sw / kW, x1 = std::max(x0 + 1, sx + (x + 1) * sw / kW), y0 = sy + y * sh / kH, y1 = std::max(y0 + 1, sy + (y + 1) * sh / kH);
+            int sum[3] = {0, 0, 0}, n = 0;
+            for (int yy = y0; yy < y1; ++yy)
+                for (int xx = x0; xx < x1 && xx < fbW; ++xx) {
+                    const std::uint8_t* p = &px[(static_cast<std::size_t>(fbH - 1 - yy) * fbW + xx) * 4];
+                    sum[0] += p[0]; sum[1] += p[1]; sum[2] += p[2];
+                    ++n;
+                }
+            for (int c = 0; c < 3 && n > 0; ++c) out[(static_cast<std::size_t>(y) * kW + x) * 4 + c] = static_cast<std::uint8_t>(sum[c] / n);
+        }
+    std::filesystem::create_directories(dir);
+    char name[32];
+    std::snprintf(name, sizeof name, "s%02d.png", sim);
+    return writePng((std::filesystem::path(dir) / name).string(), out.data(), kW, kH);
+}
+
+// Une fois, à la première image (imgui.ini est alors chargé) : reprend la session précédente, ou prépare l'accueil du premier lancement.
+void App::startup() {
+    startupDone_ = true;
+    const bool fresh = !prefs_.seen && !captureMode_ && !opts_.simSet && !opts_.levelSet && !opts_.smokeTest;
+    if (prefs_.seen && !captureMode_) {
+        if (!opts_.levelSet) level_ = static_cast<Level>(prefs_.level - 1);
+        if (!opts_.simSet && prefs_.lastSim >= 1) activate(prefs_.lastSim - 1);
+        if (opts_.simple < 0 && prefs_.mode >= 0) simple_ = prefs_.mode == 1;
+    }
+    if (ImGui::GetIO().DisplaySize.x / uiScale_ < 1280.0f) vis_.simulations = false;   // petit écran : le panneau de gauche démarre masqué (Ctrl+O reste là)
+    if (fresh || opts_.welcome) welcome_ = true;
+    if (opts_.openBrowser) openBrowser_ = true;
+    if (opts_.simple < 0 && !prefs_.seen) simple_ = static_cast<int>(level_) <= 2;
+}
+
+// Navigateur et accueil : tout l'écran sous la barre de menu, au-dessus du reste.
+void App::drawOverlays() {
+    if (welcome_) {
+        const int l = drawWelcome(uiScale_);
+        if (l) {
+            setLevel(static_cast<Level>(l - 1));
+            simple_ = l <= 3;
+            prefs_.mode = simple_ ? 1 : 0;
+            prefs_.seen = true;
+            welcome_ = false;
+            openBrowser_ = true;
+            ImGui::MarkIniSettingsDirty();
+        }
+        return;
+    }
+    if (!openBrowser_) { browserWasOpen_ = false; return; }
+    if (!browserWasOpen_) { browser_.focusSearch = true; browserWasOpen_ = true; }
+    const int r = drawBrowser(browser_, prefs_, active_ + 1, uiScale_);
+    ImGui::MarkIniSettingsDirty();
+    if (r > 0) { activate(r - 1); openBrowser_ = false; }
+    else if (r < 0) openBrowser_ = false;
+}
 
 // Raccourcis : Espace (Lecture/Pause), R (Recommencer), Ctrl+1 à 6 (niveau), Ctrl+O (navigateur). Jamais pendant une saisie de texte.
 void App::handleShortcuts() {
     const ImGuiIO& io = ImGui::GetIO();
+    if (!startupDone_) startup();
+    if (welcome_) return;
+    if (openBrowser_) {
+        if (io.KeyCtrl && ImGui::IsKeyPressed(ImGuiKey_O, false)) openBrowser_ = false;
+        return;
+    }
     if (io.KeyCtrl) {
         for (int i = 0; i < kLevelCount; ++i)
             if (ImGui::IsKeyPressed(static_cast<ImGuiKey>(ImGuiKey_1 + i), false)) setLevel(static_cast<Level>(i));
@@ -473,9 +565,9 @@ void App::drawToolbar() {
         // mode Simple / Complet, à droite
         const float segW = 74.0f * sc;
         ImGui::SameLine(ImGui::GetWindowWidth() - 2.0f * segW - 2.0f * sc - ImGui::GetStyle().WindowPadding.x);
-        if (segmentButton("Simple", simple_, ImVec2(segW, theme::kControlHeight * sc), sc)) simple_ = true;
+        if (segmentButton("Simple", simple_, ImVec2(segW, theme::kControlHeight * sc), sc)) { simple_ = true; prefs_.mode = 1; ImGui::MarkIniSettingsDirty(); }
         ImGui::SameLine(0.0f, 2.0f * sc);
-        if (segmentButton("Complet", !simple_, ImVec2(segW, theme::kControlHeight * sc), sc)) simple_ = false;
+        if (segmentButton("Complet", !simple_, ImVec2(segW, theme::kControlHeight * sc), sc)) { simple_ = false; prefs_.mode = 0; ImGui::MarkIniSettingsDirty(); }
         (void)icon;
     }
     ImGui::End();
@@ -672,6 +764,8 @@ void App::buildUi() {
     if (full && vis_.console) drawConsole();
     if (full) sim.drawExtraWindows(ctx);
 
+    drawOverlays();
+
     if (focusBlocks_ > 0 && full) {
         ImGui::SetWindowFocus("Diagramme de blocs###BlockDiagram");
         --focusBlocks_;
@@ -699,8 +793,10 @@ void App::buildUi() {
 // ------------------------------ boucle ---------------------------------
 
 int App::run(const AppOptions& options) {
-    captureMode_ = !options.capturePath.empty();
-    if (!initWindow(!options.smokeTest && !options.gpuTest && !captureMode_, captureMode_ ? options.captureWidth : 0, captureMode_ ? options.captureHeight : 0)) {
+    opts_ = options;
+    thumbMode_ = !options.thumbnailsDir.empty();
+    captureMode_ = !options.capturePath.empty() || thumbMode_;
+    if (!initWindow(!options.smokeTest && !options.gpuTest && !captureMode_, captureMode_ ? (thumbMode_ ? 1280 : options.captureWidth) : 0, captureMode_ ? (thumbMode_ ? 720 : options.captureHeight) : 0)) {
         shutdown();
         return 1;
     }
@@ -712,6 +808,7 @@ int App::run(const AppOptions& options) {
     level_ = static_cast<Level>(options.level - 1);
     if (options.simple >= 0) simple_ = options.simple == 1;
     initImGui();
+    registerPrefs(&prefs_);
 
     for (int sim = 1; sim <= kModuleCount; ++sim) modules_.push_back(makeModule(sim));
     plotStates_.resize(modules_.size());
@@ -725,7 +822,7 @@ int App::run(const AppOptions& options) {
         glfwPollEvents();
 
         const auto now = Clock::now();
-        const double frameSeconds = std::chrono::duration<double>(now - last).count();
+        const double frameSeconds = thumbMode_ ? 1.0 / 30.0 : std::chrono::duration<double>(now - last).count();   // vignettes : temps simulé identique à chaque exécution
         last = now;
 
         int fbW = 0, fbH = 0;
@@ -778,7 +875,16 @@ int App::run(const AppOptions& options) {
         modules_[active_]->drawScene(renderer_, UiContext{level_, uiScale_});
         glDisable(GL_SCISSOR_TEST);
         ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
-        if (captureMode_ && ++frames >= options.captureFrames) {
+        if (thumbMode_) {
+            if (thumbFrames_ == 0) { activate(thumbSim_ - 1); simple_ = true; }
+            if (++thumbFrames_ >= 60) {   // 2 s simulées
+                const int ok = writeThumbnail(options.thumbnailsDir, thumbSim_, fbW, fbH);
+                std::printf("vignette %2d  %-4s %s\n", thumbSim_, simInfo(thumbSim_).code, ok ? "ok" : "ÉCHEC");
+                captureFailed_ = captureFailed_ || !ok;
+                thumbFrames_ = 0;
+                if (++thumbSim_ > kModuleCount) break;
+            }
+        } else if (captureMode_ && ++frames >= options.captureFrames) {
             std::vector<std::uint8_t> px(static_cast<std::size_t>(fbW) * fbH * 4), flipped(px.size());
             glReadBuffer(GL_BACK);
             glReadPixels(0, 0, fbW, fbH, GL_RGBA, GL_UNSIGNED_BYTE, px.data());

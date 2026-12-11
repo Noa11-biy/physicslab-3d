@@ -1,4 +1,5 @@
 #include "StringModule.hpp"
+#include "Theme.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -204,7 +205,7 @@ void StringModule::drawControls(const UiContext& ctx) {
         const double limit = stabilityFactorLimit();
         const bool unstable = limit == 0.0 || dtFactor_ > limit;
         if (unstable) {
-            ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(1.0f, 0.45f, 0.35f, 1.0f));
+            ImGui::PushStyleColor(ImGuiCol_Text, theme::statusError);
             if (limit == 0.0) ImGui::TextWrapped("Euler explicite est instable pour tout pas : l'énergie grandit à chaque pas.");
             else ImGui::TextWrapped("dt = %.3f × a/c dépasse la limite %.3f de cette méthode : le calcul est instable.", dtFactor_, limit);
             ImGui::PopStyleColor();
@@ -220,7 +221,7 @@ void StringModule::drawControls(const UiContext& ctx) {
     popSliderWidth();
 
     if (diverged_) {
-        ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(1.0f, 0.45f, 0.35f, 1.0f));
+        ImGui::PushStyleColor(ImGuiCol_Text, theme::statusError);
         ImGui::TextWrapped("Le calcul a explosé : le pas de temps est trop grand pour cette méthode (voir « Calcul »).");
         ImGui::PopStyleColor();
     }

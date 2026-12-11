@@ -92,6 +92,7 @@ add_executable(physicslab
     src/app/EditorPanels.cpp
     src/app/Theme.cpp
     src/app/Catalog.cpp
+    src/app/Browser.cpp
     src/app/ProjectRunner.cpp
     src/app/SceneModule.cpp
     src/app/BlockDiagramModule.cpp
