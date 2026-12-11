@@ -23,6 +23,7 @@
 #include "DispersionModule.hpp"
 #include "EditorPanels.hpp"
 #include "ModuleFactory.hpp"
+#include "physicslab/core/Png.hpp"
 #include "physicslab/script/LuaHost.hpp"
 #include "BlockDiagramModule.hpp"
 #include "SceneModule.hpp"
@@ -125,7 +126,7 @@ public:
     int run(const AppOptions& options);
 
 private:
-    bool initWindow(bool visible);
+    bool initWindow(bool visible, int forcedW = 0, int forcedH = 0);
     void initImGui();
     void shutdown();
 
@@ -153,6 +154,8 @@ private:
     bool showConsole_ = true;
     void drawConsole();
     bool pointerCaptured_ = false;          // un module garde la souris (glisser une particule)
+    bool captureMode_ = false;
+    bool captureFailed_ = false;
     bool showEditor_ = true;                // panneaux « Détails » et « Tracés »
     std::vector<PlotState> plotStates_;     // un jeu de réglages de tracé par module
 
@@ -164,7 +167,7 @@ private:
 
 // --------------------------- fenêtre / ImGui ---------------------------
 
-bool App::initWindow(bool visible) {
+bool App::initWindow(bool visible, int forcedW, int forcedH) {
     if (!glfwInit()) {
         std::fprintf(stderr, "GLFW : initialisation impossible\n");
         return false;
@@ -183,6 +186,7 @@ bool App::initWindow(bool visible) {
         width = workW * 85 / 100;
         height = workH * 85 / 100;
     }
+    if (forcedW > 0 && forcedH > 0) { width = forcedW; height = forcedH; workW = workH = 0; }   // capture : taille exacte, pas de recentrage
     window_ = glfwCreateWindow(width, height, "PhysicsLab 3D", nullptr, nullptr);
     if (!window_) {
         std::fprintf(stderr, "GLFW : OpenGL 4.5 indisponible (pilote graphique trop ancien ?)\n");
@@ -211,6 +215,10 @@ void App::initImGui() {
     ImGuiIO& io = ImGui::GetIO();
     io.ConfigFlags |= ImGuiConfigFlags_DockingEnable | ImGuiConfigFlags_NavEnableKeyboard;
     resetLayout_ = !std::filesystem::exists("imgui.ini");  // 1er lancement : disposition par défaut
+    if (captureMode_) {   // une capture est reproductible : disposition par défaut et rien n'est écrit sur le disque
+        io.IniFilename = nullptr;
+        resetLayout_ = true;
+    }
 
     float xs = 1.0f, ys = 1.0f;
     glfwGetWindowContentScale(window_, &xs, &ys);
@@ -475,7 +483,8 @@ void App::buildUi() {
 // ------------------------------ boucle ---------------------------------
 
 int App::run(const AppOptions& options) {
-    if (!initWindow(!options.smokeTest && !options.gpuTest)) {
+    captureMode_ = !options.capturePath.empty();
+    if (!initWindow(!options.smokeTest && !options.gpuTest && !captureMode_, captureMode_ ? options.captureWidth : 0, captureMode_ ? options.captureHeight : 0)) {
         shutdown();
         return 1;
     }
@@ -551,6 +560,17 @@ int App::run(const AppOptions& options) {
         modules_[active_]->drawScene(renderer_, UiContext{level_, uiScale_});
         glDisable(GL_SCISSOR_TEST);
         ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
+        if (captureMode_ && ++frames >= options.captureFrames) {
+            std::vector<std::uint8_t> px(static_cast<std::size_t>(fbW) * fbH * 4), flipped(px.size());
+            glReadBuffer(GL_BACK);
+            glReadPixels(0, 0, fbW, fbH, GL_RGBA, GL_UNSIGNED_BYTE, px.data());
+            for (int y = 0; y < fbH; ++y)   // OpenGL lit de bas en haut
+                std::copy_n(&px[static_cast<std::size_t>(fbH - 1 - y) * fbW * 4], static_cast<std::size_t>(fbW) * 4, &flipped[static_cast<std::size_t>(y) * fbW * 4]);
+            const bool ok = writePng(options.capturePath, flipped.data(), fbW, fbH);
+            std::printf("capture : %s (%dx%d)%s\n", options.capturePath.c_str(), fbW, fbH, ok ? "" : " : ÉCHEC d'écriture");
+            captureFailed_ = !ok;
+            break;
+        }
         glfwSwapBuffers(window_);
 
         if (options.smokeTest && ++frames >= 30) break;
@@ -559,7 +579,7 @@ int App::run(const AppOptions& options) {
     if (options.smokeTest) std::puts("smoke-test : OK");
     modules_.clear();
     shutdown();
-    return 0;
+    return captureFailed_ ? 1 : 0;
 }
 
 }  // namespace

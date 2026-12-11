@@ -189,6 +189,11 @@ if(PHYSICSLAB_BUILD_TESTS)
     physicslab_warnings(test_scene)
     add_test(NAME scene COMMAND test_scene)
 
+    add_executable(test_png tests/test_png.cpp)
+    target_link_libraries(test_png PRIVATE physicslab_core)
+    physicslab_warnings(test_png)
+    add_test(NAME png COMMAND test_png)
+
     add_executable(test_lua tests/test_lua.cpp)
     target_link_libraries(test_lua PRIVATE physicslab_script)
     physicslab_warnings(test_lua)
