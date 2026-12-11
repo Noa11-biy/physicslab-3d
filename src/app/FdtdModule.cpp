@@ -179,7 +179,7 @@ void FdtdModule::drawControls(const UiContext& ctx) {
     pushSliderWidth();
     sliderD(college ? "Pas par image" : "Vitesse de lecture", &stepsPerFrame_, 1.0, 60.0, college ? "%.0f" : "");
     popSliderWidth();
-    if (ImGui::Button("Recommencer") || changed) reset();
+    if (changed) reset();
     if (scenario_ == kSlab1D && steps1D_ >= 3600) ImGui::TextDisabled("Terminé.");
 }
 

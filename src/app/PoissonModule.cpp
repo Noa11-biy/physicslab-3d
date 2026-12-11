@@ -198,9 +198,7 @@ void PoissonModule::drawControls(const UiContext& ctx) {
     sliderD(atLeast(level, Level::College) ? "Itérations par image" : "Vitesse", &sweepsPerFrame_, 1.0, 200.0, atLeast(level, Level::College) ? "%.0f" : "", ImGuiSliderFlags_Logarithmic);
     popSliderWidth();
 
-    if (ImGui::Button(running_ ? "Pause" : "Reprendre")) running_ = !running_;
-    ImGui::SameLine();
-    if (ImGui::Button("Recommencer") || changed) reset();
+    if (changed) reset();
     if (atLeast(level, Level::College)) {
         ImGui::SameLine();
         if (ImGui::Button("Comparer les 4 méthodes")) runComparison();

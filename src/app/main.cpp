@@ -31,6 +31,14 @@ int main(int argc, char** argv) {
             options.capturePath = argv[++i];
         } else if (std::strcmp(argv[i], "--capture-frames") == 0 && i + 1 < argc) {
             options.captureFrames = std::max(2, std::atoi(argv[++i]));
+        } else if (std::strcmp(argv[i], "--mode") == 0 && i + 1 < argc) {
+            const char* m = argv[++i];
+            if (std::strcmp(m, "simple") == 0) options.simple = 1;
+            else if (std::strcmp(m, "complet") == 0) options.simple = 0;
+            else {
+                std::fprintf(stderr, "--mode attend simple ou complet\n");
+                return 2;
+            }
         } else if (std::strcmp(argv[i], "--size") == 0 && i + 1 < argc) {
             if (std::sscanf(argv[++i], "%dx%d", &options.captureWidth, &options.captureHeight) != 2 || options.captureWidth < 320 || options.captureHeight < 240) {
                 std::fprintf(stderr, "--size attend LARGEURxHAUTEUR (au moins 320x240)\n");
@@ -43,7 +51,7 @@ int main(int argc, char** argv) {
         } else if (std::strcmp(argv[i], "--sim") == 0 && i + 1 < argc) {
             options.simulation = std::atoi(argv[++i]);
         } else {
-            std::fprintf(stderr, "Usage : %s [--level 1..6] [--sim 1..27] [--smoke-test] [--gpu-test [--gpu-max-n N]] [--run projet.json [--export dossier]] [--script fichier.lua] [--capture image.png [--size 1920x1080] [--capture-frames N]]\n", argv[0]);
+            std::fprintf(stderr, "Usage : %s [--level 1..6] [--sim 1..27] [--smoke-test] [--gpu-test [--gpu-max-n N]] [--run projet.json [--export dossier]] [--script fichier.lua] [--capture image.png [--size 1920x1080] [--capture-frames N] [--mode simple|complet]]\n", argv[0]);
             return std::strcmp(argv[i], "--help") == 0 ? 0 : 2;
         }
     }

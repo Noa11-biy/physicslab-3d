@@ -21,7 +21,9 @@
 #include <implot.h>
 
 #include "DispersionModule.hpp"
+#include "Catalog.hpp"
 #include "EditorPanels.hpp"
+#include "IconsLucide.hpp"
 #include "ModuleFactory.hpp"
 #include "Theme.hpp"
 #include "physicslab/core/Png.hpp"
@@ -78,6 +80,13 @@ private:
     void buildUi();
     void buildDefaultLayout(ImGuiID dockId, const ImGuiViewport* viewport);
     void drawMenuBar();
+    void drawToolbar();
+    void drawStatusBar();
+    void drawSimulationsPanel();
+    void restart();
+    void handleShortcuts();
+    void setStatus(int kind, std::string text) { statusKind_ = kind; statusText_ = std::move(text); }
+    void setLevel(Level l);
     void activate(int index);
     void saveProject(const std::string& path);
     void openProject(const std::string& path);
@@ -89,19 +98,26 @@ private:
     float uiScale_ = 1.0f;
     ViewRect viewRect_{0, 0, 1, 1};
     bool resetLayout_ = false;
-    std::string projectStatus_;
     // console Lua (V5) : le script pilote la simulation active, ses variables restent d'une exécution à l'autre
     class AppTarget;
     std::unique_ptr<ScriptTarget> scriptTarget_;
     std::unique_ptr<LuaHost> lua_;
     char scriptBuf_[8192] = "-- Exemple : un circuit RLC, par le texte\nsim.select(24)\nsim.set('R', 50)\nsim.run(300)\nprint('f0 =', sim.get('f0'), ' Q =', sim.get('Q'))\n";
     std::string scriptOut_;
-    bool showConsole_ = true;
     void drawConsole();
+    // V2.5 : coque de l'interface
+    bool paused_ = false;
+    bool simple_ = false;                    // mode Simple (classe) ou Complet
+    bool openBrowser_ = false;
+    bool focusExplanation_ = false;
+    int focusBlocks_ = 0;                    // images pendant lesquelles on demande le focus (le dock met une image à se former)
+    struct Visibility { bool simulations = true, outliner = true, graphs = true, traces = true, analysis = true, console = true; } vis_;
+    char searchBuf_[96] = "";
+    int statusKind_ = 0;                     // 0 info, 1 succès, 2 avertissement, 3 erreur
+    std::string statusText_;
     bool pointerCaptured_ = false;          // un module garde la souris (glisser une particule)
     bool captureMode_ = false;
     bool captureFailed_ = false;
-    bool showEditor_ = true;                // panneaux « Détails » et « Tracés »
     std::vector<PlotState> plotStates_;     // un jeu de réglages de tracé par module
 
     // pédagogie et simulations
@@ -189,6 +205,8 @@ void App::shutdown() {
 
 void App::activate(int index) {
     active_ = index;
+    paused_ = false;
+    if (index + 1 == 27) focusBlocks_ = 4;   // le diagramme de blocs est l'objet de cette simulation : premier onglet du bas
     modules_[active_]->frameCamera(camera_);
 }
 
@@ -218,7 +236,7 @@ void App::drawConsole() {
         scriptTarget_ = std::make_unique<AppTarget>(*this);
         lua_ = std::make_unique<LuaHost>(*scriptTarget_);
     }
-    ImGui::Begin("Console");
+    if (!ImGui::Begin("Console###Console", &vis_.console)) { ImGui::End(); return; }
     const float lineH = ImGui::GetTextLineHeightWithSpacing();
     const bool run = ImGui::InputTextMultiline("##script", scriptBuf_, sizeof scriptBuf_, ImVec2(-1.0f, lineH * 7.0f),
                                                ImGuiInputTextFlags_AllowTabInput | ImGuiInputTextFlags_EnterReturnsTrue);
@@ -243,7 +261,7 @@ void App::drawConsole() {
 
 void App::saveProject(const std::string& path) {
     Registry* reg = modules_[active_]->registry();
-    if (!reg) { projectStatus_ = "Cette simulation n'a pas encore de registre : rien à enregistrer."; return; }
+    if (!reg) { setStatus(2, "Cette simulation n'a pas encore de registre : rien à enregistrer."); return; }
     Project p;
     p.sim = active_ + 1;
     p.level = static_cast<int>(level_) + 1;
@@ -257,23 +275,23 @@ void App::saveProject(const std::string& path) {
         p.diagram = *dg;
     }
     std::ofstream f(path, std::ios::binary);
-    if (!f) { projectStatus_ = "Impossible d'écrire " + path; return; }
+    if (!f) { setStatus(3, "Impossible d'écrire " + path); return; }
     f << projectToJson(p);
-    projectStatus_ = "Enregistré : " + path;
+    setStatus(1, "Enregistré : " + path);
 }
 
 void App::openProject(const std::string& path) {
     std::ifstream in(path, std::ios::binary);
-    if (!in) { projectStatus_ = "Introuvable : " + path; return; }
+    if (!in) { setStatus(3, "Introuvable : " + path); return; }
     std::stringstream buffer;
     buffer << in.rdbuf();
     Project p;
     std::string err;
-    if (!parseProject(buffer.str(), p, err)) { projectStatus_ = "Projet invalide : " + err; return; }
+    if (!parseProject(buffer.str(), p, err)) { setStatus(3, "Projet invalide : " + err); return; }
     activate(p.sim - 1);
     if (p.level) level_ = static_cast<Level>(p.level - 1);
     Registry* reg = modules_[active_]->registry();
-    if (!reg) { projectStatus_ = "Cette simulation n'a pas encore de registre."; return; }
+    if (!reg) { setStatus(2, "Cette simulation n'a pas encore de registre."); return; }
     if (p.hasScene) {
         if (Scene* sc = modules_[active_]->scene()) {
             sc->particles = p.scene.particles;
@@ -287,77 +305,293 @@ void App::openProject(const std::string& path) {
         }
     }
     const std::vector<std::string> unknown = applyParams(*reg, p);
-    projectStatus_ = unknown.empty() ? "Ouvert : " + path : "Ouvert, paramètre inconnu : " + unknown[0];
+    if (unknown.empty()) setStatus(1, "Ouvert : " + path);
+    else setStatus(2, "Ouvert, paramètre inconnu : " + unknown[0]);
 }
 
 // --------------------------------- UI ----------------------------------
 
+namespace {
+
+// Pastille de domaine (8 points) alignée sur la ligne de texte courante.
+void domainDot(int domain, float scale) {
+    const ImVec2 p = ImGui::GetCursorScreenPos();
+    const float r = 4.0f * scale, h = ImGui::GetTextLineHeight();
+    ImGui::GetWindowDrawList()->AddCircleFilled(ImVec2(p.x + r, p.y + h * 0.5f), r, ImGui::GetColorU32(theme::domainColor(domain)));
+    ImGui::Dummy(ImVec2(2.0f * r, h));
+}
+
+// Bouton principal (le seul plein de l'écran : Lecture/Pause).
+bool primaryButton(const char* label, const ImVec2& size) {
+    ImGui::PushStyleColor(ImGuiCol_Button, theme::accentFill);
+    ImGui::PushStyleColor(ImGuiCol_ButtonHovered, theme::hoverPrimary);
+    ImGui::PushStyleColor(ImGuiCol_ButtonActive, theme::pressedPrimary);
+    ImGui::PushStyleColor(ImGuiCol_Text, theme::textOnAccent);
+    ImGui::PushStyleColor(ImGuiCol_Border, ImVec4(0, 0, 0, 0));
+    const bool pressed = ImGui::Button(label, size);
+    ImGui::PopStyleColor(5);
+    return pressed;
+}
+
+// Segment d'un contrôle à crans : sélectionné = fond `selected` + liseré `accent` en bas.
+bool segmentButton(const char* label, bool on, const ImVec2& size, float scale) {
+    if (on) {
+        ImGui::PushStyleColor(ImGuiCol_Button, theme::selected);
+        ImGui::PushStyleColor(ImGuiCol_ButtonHovered, theme::selectedHover);
+        ImGui::PushStyleColor(ImGuiCol_ButtonActive, theme::selected);
+    }
+    const bool pressed = ImGui::Button(label, size);
+    if (on) {
+        ImGui::PopStyleColor(3);
+        const ImVec2 a = ImGui::GetItemRectMin(), b = ImGui::GetItemRectMax();
+        ImGui::GetWindowDrawList()->AddRectFilled(ImVec2(a.x, b.y - 2.0f * scale), b, ImGui::GetColorU32(theme::accent));
+    }
+    return pressed;
+}
+
+const char* const kLevelHints[kLevelCount] = {
+    "images et analogies, aucune équation", "les concepts et les formules en mots", "grandeurs, unités, premières formules",
+    "vecteurs, dérivées, énergie, lois de Newton", "équations différentielles, Maxwell (L1-L3)", "formulations complètes, analyse d'erreur"};
+
+}  // namespace
+
 void App::drawMenuBar() {
     if (!ImGui::BeginMainMenuBar()) return;
-
     if (ImGui::BeginMenu("Fichier")) {
-        if (ImGui::MenuItem("Enregistrer le projet (projet.json)")) saveProject("projet.json");
-        if (ImGui::MenuItem("Ouvrir projet.json")) openProject("projet.json");
-        if (!projectStatus_.empty()) ImGui::TextDisabled("%s", projectStatus_.c_str());
+        if (ImGui::MenuItem(ICON_LC_SAVE "  Enregistrer le projet (projet.json)")) saveProject("projet.json");
+        if (ImGui::MenuItem(ICON_LC_FOLDER_OPEN "  Ouvrir projet.json")) openProject("projet.json");
         ImGui::Separator();
         if (ImGui::MenuItem("Quitter")) glfwSetWindowShouldClose(window_, GLFW_TRUE);
         ImGui::EndMenu();
     }
     if (ImGui::BeginMenu("Simulation")) {
-        const char* section = nullptr;
-        for (int i = 0; i < static_cast<int>(modules_.size()); ++i) {
-            if (!section || std::strcmp(section, modules_[i]->domain()) != 0) {  // nouvelle section du menu
-                section = modules_[i]->domain();
-                ImGui::TextDisabled("%s", section);
-            }
-            if (ImGui::MenuItem(modules_[i]->title(), nullptr, i == active_) && i != active_) activate(i);
-        }
+        if (ImGui::MenuItem(ICON_LC_LAYOUT_GRID "  Parcourir les simulations", "Ctrl+O")) openBrowser_ = true;
+        ImGui::Separator();
+        if (ImGui::MenuItem(paused_ ? ICON_LC_PLAY "  Lecture" : ICON_LC_PAUSE "  Pause", "Espace")) paused_ = !paused_;
+        if (ImGui::MenuItem(ICON_LC_ROTATE_CCW "  Recommencer", "R")) restart();
         ImGui::EndMenu();
     }
     if (ImGui::BeginMenu("Fenêtre")) {
-        ImGui::MenuItem("Détails et Tracés (éditeur)", nullptr, &showEditor_);
-        ImGui::MenuItem("Console (script Lua)", nullptr, &showConsole_);
+        ImGui::MenuItem("Simulations", nullptr, &vis_.simulations);
+        ImGui::MenuItem("Outliner", nullptr, &vis_.outliner);
+        ImGui::MenuItem("Graphes", nullptr, &vis_.graphs);
+        ImGui::MenuItem("Tracés", nullptr, &vis_.traces);
+        ImGui::MenuItem("Analyse", nullptr, &vis_.analysis);
+        ImGui::MenuItem("Console (script Lua)", nullptr, &vis_.console);
+        ImGui::Separator();
         if (ImGui::MenuItem("Réinitialiser la disposition")) resetLayout_ = true;
         ImGui::EndMenu();
     }
-
-    ImGui::Separator();
-    ImGui::TextUnformatted("Niveau");
-    ImGui::SetNextItemWidth(250.0f * uiScale_);
-    const int idx = static_cast<int>(level_);
-    if (ImGui::BeginCombo("##niveau", levelName(level_))) {
-        for (int i = 0; i < kLevelCount; ++i) {
-            const Level l = static_cast<Level>(i);
-            if (ImGui::Selectable(levelName(l), i == idx)) level_ = l;
-        }
-        ImGui::EndCombo();
+    if (ImGui::BeginMenu("Aide")) {
+        ImGui::TextDisabled("PhysicsLab 3D · édition V2");
+        ImGui::TextDisabled("Raccourcis : Espace, R, Ctrl+1 à 6, Ctrl+O");
+        ImGui::EndMenu();
     }
     ImGui::EndMainMenuBar();
 }
 
+void App::restart() {
+    modules_[active_]->reset();
+    statusKind_ = 0;
+    statusText_.clear();
+}
+
+void App::setLevel(Level l) { level_ = l; }
+
+// Raccourcis : Espace (Lecture/Pause), R (Recommencer), Ctrl+1 à 6 (niveau), Ctrl+O (navigateur). Jamais pendant une saisie de texte.
+void App::handleShortcuts() {
+    const ImGuiIO& io = ImGui::GetIO();
+    if (io.KeyCtrl) {
+        for (int i = 0; i < kLevelCount; ++i)
+            if (ImGui::IsKeyPressed(static_cast<ImGuiKey>(ImGuiKey_1 + i), false)) setLevel(static_cast<Level>(i));
+        if (ImGui::IsKeyPressed(ImGuiKey_O, false)) openBrowser_ = true;
+        return;
+    }
+    if (io.WantTextInput) return;
+    if (ImGui::IsKeyPressed(ImGuiKey_Space, false)) paused_ = !paused_;
+    if (ImGui::IsKeyPressed(ImGuiKey_R, false)) restart();
+}
+
+void App::drawToolbar() {
+    ImGuiViewport* vp = ImGui::GetMainViewport();
+    const float sc = uiScale_;
+    ImGui::PushStyleColor(ImGuiCol_WindowBg, theme::bgPanelHeader);
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(8.0f * sc, 6.0f * sc));
+    const ImGuiWindowFlags flags = ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoScrollWithMouse;
+    if (ImGui::BeginViewportSideBar("##toolbar", vp, ImGuiDir_Up, theme::kToolbarHeight * sc, flags)) {
+        const ImVec2 icon(theme::kControlHeight * sc, theme::kControlHeight * sc);
+        if (ImGui::Button(ICON_LC_LAYOUT_GRID "  Simulations")) openBrowser_ = true;
+        if (ImGui::IsItemHovered()) ImGui::SetTooltip("Parcourir les simulations (Ctrl+O)");
+
+        // simulation active : pastille, code, titre court (un clic ouvre le navigateur)
+        ImGui::SameLine(0.0f, 14.0f * sc);
+        const SimInfo& info = simInfo(active_ + 1);
+        ImGui::AlignTextToFramePadding();
+        domainDot(info.domain, sc);
+        ImGui::SameLine(0.0f, 6.0f * sc);
+        ImGui::PushFont(theme::fonts().mono, theme::kValue * sc);
+        ImGui::TextColored(theme::textSecondary, "%s", info.code);
+        ImGui::PopFont();
+        ImGui::SameLine(0.0f, 8.0f * sc);
+        ImGui::PushFont(theme::fonts().medium, theme::kTitle * sc);
+        ImGui::TextUnformatted(info.title);
+        ImGui::PopFont();
+        if (ImGui::IsItemClicked()) openBrowser_ = true;
+
+        // temps : Lecture/Pause (principal) et Recommencer
+        ImGui::SameLine(0.0f, 20.0f * sc);
+        if (primaryButton(paused_ ? ICON_LC_PLAY "  Lecture" : ICON_LC_PAUSE "  Pause", ImVec2(0.0f, theme::kControlHeight * sc))) paused_ = !paused_;
+        if (ImGui::IsItemHovered()) ImGui::SetTooltip(paused_ ? "Reprendre la simulation (Espace)" : "Mettre en pause (Espace)");
+        ImGui::SameLine();
+        if (ImGui::Button(ICON_LC_ROTATE_CCW "  Recommencer")) restart();
+        if (ImGui::IsItemHovered()) ImGui::SetTooltip("Recommencer (R)");
+
+        // niveau : 6 crans
+        ImGui::SameLine(0.0f, 24.0f * sc);
+        ImGui::AlignTextToFramePadding();
+        ImGui::TextColored(theme::textSecondary, "Niveau");
+        for (int i = 0; i < kLevelCount; ++i) {
+            ImGui::SameLine(0.0f, i == 0 ? 8.0f * sc : 2.0f * sc);
+            const std::string label = std::to_string(i + 1) + "##niv" + std::to_string(i);
+            if (segmentButton(label.c_str(), static_cast<int>(level_) == i, ImVec2(32.0f * sc, theme::kControlHeight * sc), sc)) setLevel(static_cast<Level>(i));
+            if (ImGui::IsItemHovered()) {
+                const std::string name = levelName(static_cast<Level>(i));
+                ImGui::SetTooltip("%s : %s\nCtrl+%d", name.c_str(), kLevelHints[i], i + 1);
+            }
+        }
+        ImGui::SameLine(0.0f, 8.0f * sc);
+        ImGui::PushFont(theme::fonts().medium, theme::kBody * sc);
+        {
+            std::string name = levelName(level_);
+            const std::size_t dash = name.find(" - ");
+            if (dash != std::string::npos) name.replace(dash, 3, " · ");
+            ImGui::AlignTextToFramePadding();
+            ImGui::TextUnformatted(name.c_str());
+        }
+        ImGui::PopFont();
+
+        // mode Simple / Complet, à droite
+        const float segW = 74.0f * sc;
+        ImGui::SameLine(ImGui::GetWindowWidth() - 2.0f * segW - 2.0f * sc - ImGui::GetStyle().WindowPadding.x);
+        if (segmentButton("Simple", simple_, ImVec2(segW, theme::kControlHeight * sc), sc)) simple_ = true;
+        ImGui::SameLine(0.0f, 2.0f * sc);
+        if (segmentButton("Complet", !simple_, ImVec2(segW, theme::kControlHeight * sc), sc)) simple_ = false;
+        (void)icon;
+    }
+    ImGui::End();
+    ImGui::PopStyleVar();
+    ImGui::PopStyleColor();
+}
+
+void App::drawStatusBar() {
+    ImGuiViewport* vp = ImGui::GetMainViewport();
+    const float sc = uiScale_;
+    ImGui::PushStyleColor(ImGuiCol_WindowBg, theme::bgPanelHeader);
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(10.0f * sc, 3.0f * sc));
+    const ImGuiWindowFlags flags = ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoScrollWithMouse;
+    if (ImGui::BeginViewportSideBar("##status", vp, ImGuiDir_Down, theme::kStatusHeight * sc, flags)) {
+        ImGui::PushFont(theme::fonts().sans, theme::kSmall * sc);
+        // état et temps simulé
+        if (paused_) ImGui::TextColored(theme::textSecondary, ICON_LC_PAUSE "  En pause");
+        else ImGui::TextColored(theme::statusSuccess, ICON_LC_PLAY "  En cours");
+        if (Registry* reg = modules_[active_]->registry()) {
+            if (const std::optional<double> t = reg->get("t")) {
+                ImGui::SameLine(0.0f, 14.0f * sc);
+                ImGui::PushFont(theme::fonts().mono, theme::kValue * sc);
+                ImGui::Text("t = %.3f", *t);
+                ImGui::PopFont();
+            }
+        }
+        // dernier message
+        if (!statusText_.empty()) {
+            ImGui::SameLine(0.0f, 24.0f * sc);
+            const ImVec4 col = statusKind_ == 3 ? theme::statusError : statusKind_ == 2 ? theme::statusWarning : statusKind_ == 1 ? theme::statusSuccess : theme::textSecondary;
+            const char* icon = statusKind_ == 3 ? ICON_LC_CIRCLE_ALERT : statusKind_ == 2 ? ICON_LC_TRIANGLE_ALERT : statusKind_ == 1 ? ICON_LC_CIRCLE_CHECK : "";
+            ImGui::TextColored(col, "%s %s", icon, statusText_.c_str());
+        }
+        // à droite : images par seconde et calcul
+        const std::string right = strf("%s%.0f i/s", simInfo(active_ + 1).needsGl ? ICON_LC_CPU "  GPU    " : "", ImGui::GetIO().Framerate);
+        ImGui::SameLine(ImGui::GetWindowWidth() - ImGui::CalcTextSize(right.c_str()).x - ImGui::GetStyle().WindowPadding.x);
+        ImGui::TextColored(theme::textSecondary, "%s", right.c_str());
+        ImGui::PopFont();
+    }
+    ImGui::End();
+    ImGui::PopStyleVar();
+    ImGui::PopStyleColor();
+}
+
+void App::drawSimulationsPanel() {
+    const float sc = uiScale_;
+    ImGui::SetNextItemWidth(-1.0f);
+    ImGui::InputTextWithHint("##recherche", ICON_LC_SEARCH "  Rechercher…", searchBuf_, sizeof searchBuf_);
+    ImGui::Spacing();
+    const std::vector<int> hits = searchCatalog(searchBuf_);
+    const auto row = [&](const SimInfo& s) {
+        const bool on = s.sim - 1 == active_;
+        ImGui::PushID(s.sim);
+        ImGui::AlignTextToFramePadding();
+        const ImVec2 p0 = ImGui::GetCursorScreenPos();
+        if (ImGui::Selectable("##row", on, 0, ImVec2(0.0f, 24.0f * sc))) { activate(s.sim - 1); }
+        const ImVec2 p1 = ImGui::GetItemRectMax();
+        ImDrawList* dl = ImGui::GetWindowDrawList();
+        const float cy = p0.y + (p1.y - p0.y) * 0.5f;
+        dl->AddCircleFilled(ImVec2(p0.x + 8.0f * sc, cy), 4.0f * sc, ImGui::GetColorU32(theme::domainColor(s.domain)));
+        dl->AddText(theme::fonts().mono, theme::kValue * sc, ImVec2(p0.x + 20.0f * sc, cy - 0.5f * theme::kValue * sc), ImGui::GetColorU32(on ? theme::textPrimary : theme::textSecondary), s.code);
+        dl->AddText(theme::fonts().sans, theme::kBody * sc, ImVec2(p0.x + 62.0f * sc, cy - 0.5f * theme::kBody * sc), ImGui::GetColorU32(theme::textPrimary), s.title);
+        ImGui::PopID();
+    };
+    if (hits.empty()) {
+        ImGui::TextDisabled("Aucune simulation pour « %s ».", searchBuf_);
+        return;
+    }
+    for (int d = 0; d < kDomainCount; ++d) {
+        int n = 0;
+        for (const int sim : hits) if (simInfo(sim).domain == d) ++n;
+        if (n == 0) continue;
+        const std::string header = strf("%s  %d###dom%d", domainName(d), n, d);
+        ImGui::PushStyleColor(ImGuiCol_Header, theme::bgPanelHeader);
+        ImGui::PushStyleColor(ImGuiCol_HeaderHovered, theme::hoverRow);
+        ImGui::PushStyleColor(ImGuiCol_HeaderActive, theme::hoverRow);
+        ImGui::SetNextItemOpen(true, ImGuiCond_Once);
+        const bool open = ImGui::CollapsingHeader(header.c_str());
+        ImGui::PopStyleColor(3);
+        if (open) {
+            for (const int sim : hits) if (simInfo(sim).domain == d) row(simInfo(sim));
+        }
+    }
+}
+
 void App::buildDefaultLayout(ImGuiID dockId, const ImGuiViewport* viewport) {
+    const float sc = uiScale_;
     ImGui::DockBuilderRemoveNode(dockId);
     ImGui::DockBuilderAddNode(dockId, ImGuiDockNodeFlags_DockSpace | ImGuiDockNodeFlags_PassthruCentralNode);
-    ImGui::DockBuilderSetNodeSize(dockId, viewport->Size);
+    ImGui::DockBuilderSetNodeSize(dockId, viewport->WorkSize);
 
+    const float w = std::max(1.0f, viewport->WorkSize.x);
     ImGuiID rest = dockId;
-    const ImGuiID left = ImGui::DockBuilderSplitNode(rest, ImGuiDir_Left, 0.27f, nullptr, &rest);
-    const ImGuiID bottom = ImGui::DockBuilderSplitNode(rest, ImGuiDir_Down, 0.34f, nullptr, &rest);
-    const ImGuiID right = ImGui::DockBuilderSplitNode(rest, ImGuiDir_Right, 0.34f, nullptr, &rest);
+    const ImGuiID left = ImGui::DockBuilderSplitNode(rest, ImGuiDir_Left, std::min(0.30f, theme::kLeftPanelWidth * sc / w), nullptr, &rest);
+    const ImGuiID right = ImGui::DockBuilderSplitNode(rest, ImGuiDir_Right, std::min(0.40f, theme::kRightPanelWidth * sc / (w - theme::kLeftPanelWidth * sc)), nullptr, &rest);
+    const ImGuiID bottom = ImGui::DockBuilderSplitNode(rest, ImGuiDir_Down, 0.27f, nullptr, &rest);
+    ImGuiID rightBottom = 0;
+    const ImGuiID rightTop = ImGui::DockBuilderSplitNode(right, ImGuiDir_Up, 0.35f, nullptr, &rightBottom);
 
-    ImGui::DockBuilderDockWindow("Simulation", left);
-    ImGui::DockBuilderDockWindow("Détails", left);
-    ImGui::DockBuilderDockWindow("Explication", left);
-    ImGui::DockBuilderDockWindow("Graphes", bottom);
-    ImGui::DockBuilderDockWindow("Analyse", bottom);
-    ImGui::DockBuilderDockWindow("Tracés", bottom);
-    ImGui::DockBuilderDockWindow("Console", bottom);
-    ImGui::DockBuilderDockWindow("Invariants", right);
+    ImGui::DockBuilderDockWindow("Simulations###Simulations", left);
+    ImGui::DockBuilderDockWindow("Outliner###Outliner", rightTop);
+    ImGui::DockBuilderDockWindow("Détails###Details", rightBottom);
+    ImGui::DockBuilderDockWindow("Explication###Explanation", bottom);
+    ImGui::DockBuilderDockWindow("Graphes###Graphs", bottom);
+    ImGui::DockBuilderDockWindow("Tracés###Traces", bottom);
+    ImGui::DockBuilderDockWindow("Analyse###Analysis", bottom);
+    ImGui::DockBuilderDockWindow("Console###Console", bottom);
+    ImGui::DockBuilderDockWindow("Diagramme de blocs###BlockDiagram", bottom);
     ImGui::DockBuilderFinish(dockId);
+    focusExplanation_ = true;
 }
 
 void App::buildUi() {
     drawMenuBar();
+    drawToolbar();
+    drawStatusBar();
 
     const ImGuiViewport* vp = ImGui::GetMainViewport();
     const ImGuiID dockId = ImGui::DockSpaceOverViewport(0, vp, ImGuiDockNodeFlags_PassthruCentralNode);
@@ -369,50 +603,87 @@ void App::buildUi() {
     // L'application ouvre les fenêtres, le module actif les remplit.
     SimulationModule& sim = *modules_[active_];
     const UiContext ctx{level_, uiScale_};
+    const SimInfo& info = simInfo(active_ + 1);
+    const bool full = !simple_;
 
-    ImGui::Begin("Simulation");
-    sim.drawControls(ctx);
+    if (full && vis_.simulations) {
+        if (ImGui::Begin("Simulations###Simulations", &vis_.simulations)) drawSimulationsPanel();
+        ImGui::End();
+    }
+    if (full && vis_.outliner && sim.hasOutliner()) {
+        if (ImGui::Begin("Outliner###Outliner", &vis_.outliner)) sim.drawOutliner(ctx);
+        ImGui::End();
+    }
+
+    // Détails : réglages du module, puis mesures (ex-« Invariants »)
+    if (ImGui::Begin("Détails###Details")) {
+        const auto section = [&](const char* label) {
+            ImGui::PushStyleColor(ImGuiCol_Header, theme::bgPanelHeader);
+            ImGui::PushStyleColor(ImGuiCol_HeaderHovered, theme::hoverRow);
+            ImGui::PushStyleColor(ImGuiCol_HeaderActive, theme::hoverRow);
+            ImGui::PushFont(theme::fonts().medium, theme::kBody * uiScale_);
+            const bool open = ImGui::CollapsingHeader(label, ImGuiTreeNodeFlags_DefaultOpen);
+            ImGui::PopFont();
+            ImGui::PopStyleColor(3);
+            return open;
+        };
+        const bool params = section(ICON_LC_SLIDERS "  Paramètres");
+        if (params) sim.drawControls(ctx);
+        const bool measures = section(ICON_LC_GAUGE "  Mesures");
+        if (measures) {
+            sim.drawInvariants(ctx);
+            if (full && atLeast(level_, Level::Etudiant)) {
+                if (Registry* reg = sim.registry()) drawScalarList(*reg);
+            }
+        }
+    }
     ImGui::End();
 
-    ImGui::Begin("Explication");
-    ImGui::TextColored(ImVec4(0.45f, 0.80f, 0.95f, 1.0f), "%s", sim.title());
-    ImGui::TextDisabled("Niveau %s", levelName(level_));
-    ImGui::Separator();
-    ImGui::TextWrapped("%s", sim.explanation(level_));
+    // Explication : en-tête (pastille, titre, niveau) puis texte à 90 caractères au plus par ligne
+    if (ImGui::Begin("Explication###Explanation")) {
+        domainDot(info.domain, uiScale_);
+        ImGui::SameLine(0.0f, 6.0f * uiScale_);
+        ImGui::PushFont(theme::fonts().medium, theme::kTitle * uiScale_);
+        ImGui::TextUnformatted(info.title);
+        ImGui::PopFont();
+        ImGui::SameLine(0.0f, 12.0f * uiScale_);
+        ImGui::TextColored(theme::textSecondary, "Niveau %s", levelName(level_));
+        ImGui::Separator();
+        ImGui::PushTextWrapPos(std::min(ImGui::GetContentRegionAvail().x, ImGui::CalcTextSize("M").x * 90.0f));
+        ImGui::TextUnformatted(sim.explanation(level_));
+        ImGui::PopTextWrapPos();
+    }
     ImGui::End();
 
-    ImGui::Begin("Invariants");
-    sim.drawInvariants(ctx);
-    ImGui::End();
-
-    ImGui::Begin("Graphes");
-    sim.drawGraphs(ctx);
-    ImGui::End();
-
-    // Panneaux générés depuis le registre de grandeurs (modules migrés seulement).
-    if (showEditor_) {
+    if (full && vis_.graphs) {
+        if (ImGui::Begin("Graphes###Graphs", &vis_.graphs)) sim.drawGraphs(ctx);
+        ImGui::End();
+    }
+    if (full && vis_.traces) {
         if (Registry* reg = sim.registry()) {
-            ImGui::Begin("Détails");
-            if (drawDetailsPanel(*reg, level_)) sim.reset();
-            ImGui::End();
-            ImGui::Begin("Tracés");
-            drawPlotPanel(*reg, plotStates_[active_]);
+            if (ImGui::Begin("Tracés###Traces", &vis_.traces)) drawPlotPanel(*reg, plotStates_[active_]);
             ImGui::End();
         }
     }
-
-    sim.drawExtraWindows(ctx);
-    if (showConsole_) drawConsole();
-
-    if (sim.hasAnalysis(ctx)) {
-        ImGui::Begin("Analyse");
-        sim.drawAnalysis(ctx);
+    if (full && vis_.analysis && sim.hasAnalysis(ctx)) {
+        if (ImGui::Begin("Analyse###Analysis", &vis_.analysis)) sim.drawAnalysis(ctx);
         ImGui::End();
+    }
+    if (full && vis_.console) drawConsole();
+    if (full) sim.drawExtraWindows(ctx);
+
+    if (focusBlocks_ > 0 && full) {
+        ImGui::SetWindowFocus("Diagramme de blocs###BlockDiagram");
+        --focusBlocks_;
+        focusExplanation_ = false;
+    } else if (focusExplanation_) {
+        ImGui::SetWindowFocus("Explication###Explanation");
+        focusExplanation_ = false;
     }
 
     // Zone laissée libre au centre par les panneaux : c'est là que se dessine la 3D.
     const ImGuiIO& io = ImGui::GetIO();
-    ImVec2 pos = vp->Pos, size = vp->Size;
+    ImVec2 pos = vp->WorkPos, size = vp->WorkSize;
     if (const ImGuiDockNode* central = ImGui::DockBuilderGetCentralNode(dockId)) {
         if (central->Size.x > 1.0f && central->Size.y > 1.0f) {
             pos = central->Pos;
@@ -439,6 +710,7 @@ int App::run(const AppOptions& options) {
         return code;
     }
     level_ = static_cast<Level>(options.level - 1);
+    if (options.simple >= 0) simple_ = options.simple == 1;
     initImGui();
 
     for (int sim = 1; sim <= kModuleCount; ++sim) modules_.push_back(makeModule(sim));
@@ -463,11 +735,12 @@ int App::run(const AppOptions& options) {
             continue;
         }
 
-        modules_[active_]->update(frameSeconds);
+        if (!paused_) modules_[active_]->update(frameSeconds);
 
         ImGui_ImplOpenGL3_NewFrame();
         ImGui_ImplGlfw_NewFrame();
         ImGui::NewFrame();
+        handleShortcuts();
         buildUi();
 
         // Caméra : la souris pilote la scène 3D tant qu'elle n'est pas sur un panneau.

@@ -18,6 +18,9 @@ struct PlotState {
     std::string status;
 };
 
+// Valeurs en direct des mesures scalaires du registre (section « Mesures » du panneau Détails).
+void drawScalarList(const Registry& registry);
+
 // Curseurs de tous les paramètres visibles au niveau donné, puis valeurs en direct des mesures. Renvoie vrai si la simulation doit redémarrer.
 bool drawDetailsPanel(Registry& registry, Level level);
 

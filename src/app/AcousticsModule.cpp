@@ -278,9 +278,6 @@ void AcousticsModule::drawControls(const UiContext& ctx) {
                 wrapped("Pas de compute shader disponible : calcul sur le CPU.", true);
             }
         }
-        if (ImGui::Button(running_ ? "Pause" : "Lecture")) running_ = !running_;
-        ImGui::SameLine();
-        if (ImGui::Button("Recommencer")) changed = true;
     }
     popSliderWidth();
     if (changed) reset();

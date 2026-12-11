@@ -1,5 +1,7 @@
 #include "SceneModule.hpp"
 
+#include "IconsLucide.hpp"
+
 #include <algorithm>
 #include <cmath>
 #include <cstring>
@@ -41,11 +43,11 @@ void SceneModule::registerQuantities() {
     registry_.number("softening", "Lois", "Adoucissement ε", "", "", &scene_.softening, 0.0, 0.5, Level::Etudiant, 3);
     registry_.number("dt", "Calcul", "Pas de calcul dt", "", "", &dt_, 1e-4, 0.05, Level::Etudiant, 4, true, true);
     registry_.number("speed", "Calcul", "Vitesse du temps", "", "", &speed_, 0.05, 20.0, Level::Interesse, 2, true, false);
-    registry_.choice("gravity", "Lois", "Gravitation (0 non, 1 oui)", 1.0, [this] { return scene_.gravity ? 1.0 : 0.0; },
+    registry_.choice("gravity", "Interne", "Gravitation (0 non, 1 oui)", 1.0, [this] { return scene_.gravity ? 1.0 : 0.0; },
                      [this](double v) { scene_.gravity = v > 0.5; }, true);
-    registry_.choice("coulomb", "Lois", "Coulomb (0 non, 1 oui)", 1.0, [this] { return scene_.coulomb ? 1.0 : 0.0; },
+    registry_.choice("coulomb", "Interne", "Coulomb (0 non, 1 oui)", 1.0, [this] { return scene_.coulomb ? 1.0 : 0.0; },
                      [this](double v) { scene_.coulomb = v > 0.5; }, true);
-    registry_.choice("solver", "Calcul", "Schéma (0 Verlet, 1 RK4, 2 Euler)", 2.0, [this] { return static_cast<double>(solverIndex_); },
+    registry_.choice("solver", "Interne", "Schéma (0 Verlet, 1 RK4, 2 Euler)", 2.0, [this] { return static_cast<double>(solverIndex_); },
                      [this](double v) { solverIndex_ = static_cast<int>(v); }, true);
 
     registry_.addScalar({"t", "Temps", "", [this] { return time_; }});
@@ -243,6 +245,28 @@ const char* SceneModule::explanation(Level level) const {
     return "";
 }
 
+bool SceneModule::hasOutliner() const { return true; }
+
+void SceneModule::drawOutliner(const UiContext&) {
+    if (ImGui::Button(ICON_LC_PLUS " Ajouter")) addParticle(particle("", 1.0, 0.0, 0.5, 0.5, 0.0, 0.0, 0.0, 0.0));
+    ImGui::SameLine();
+    if (ImGui::Button(ICON_LC_COPY " Dupliquer") && !scene_.particles.empty()) addParticle(scene_.particles[selected_]);
+    ImGui::SameLine();
+    if (ImGui::Button(ICON_LC_TRASH " Supprimer") && !scene_.particles.empty()) {
+        scene_.particles.erase(scene_.particles.begin() + selected_);
+        selected_ = std::clamp(selected_, 0, std::max(0, static_cast<int>(scene_.particles.size()) - 1));
+        rebuild();
+    }
+    if (scene_.particles.empty()) ImGui::TextDisabled("La scène est vide : ajoute une particule.");
+    for (int i = 0; i < static_cast<int>(scene_.particles.size()); ++i) {
+        const SceneParticle& p = scene_.particles[i];
+        ImGui::PushStyleColor(ImGuiCol_Text, toImVec4(colorOf(p)));
+        const std::string label = strf("%d  %s   m = %.3g   q = %+.3g###p%d", i + 1, p.name.c_str(), p.mass, p.charge, i);
+        if (ImGui::Selectable(label.c_str(), i == selected_)) selected_ = i;
+        ImGui::PopStyleColor();
+    }
+}
+
 void SceneModule::drawControls(const UiContext& ctx) {
     const Level level = ctx.level;
     const bool interesse = atLeast(level, Level::Interesse);
@@ -253,27 +277,6 @@ void SceneModule::drawControls(const UiContext& ctx) {
         if (i % 2) ImGui::SameLine();
         if (ImGui::Button(kPresetNames[i])) loadPreset(i);
     }
-
-    ImGui::SeparatorText("Scène");
-    if (ImGui::Button("Ajouter")) addParticle(particle("", 1.0, 0.0, 0.5, 0.5, 0.0, 0.0, 0.0, 0.0));
-    ImGui::SameLine();
-    if (ImGui::Button("Dupliquer") && !scene_.particles.empty()) addParticle(scene_.particles[selected_]);
-    ImGui::SameLine();
-    if (ImGui::Button("Supprimer") && !scene_.particles.empty()) {
-        scene_.particles.erase(scene_.particles.begin() + selected_);
-        selected_ = std::clamp(selected_, 0, std::max(0, static_cast<int>(scene_.particles.size()) - 1));
-        edited = true;
-    }
-    if (ImGui::BeginChild("##liste", ImVec2(0.0f, ImGui::GetTextLineHeightWithSpacing() * 6.5f), ImGuiChildFlags_Borders)) {
-        for (int i = 0; i < static_cast<int>(scene_.particles.size()); ++i) {
-            const SceneParticle& p = scene_.particles[i];
-            ImGui::PushStyleColor(ImGuiCol_Text, toImVec4(colorOf(p)));
-            const std::string label = strf("%d  %s   m = %.3g   q = %+.3g###p%d", i + 1, p.name.c_str(), p.mass, p.charge, i);
-            if (ImGui::Selectable(label.c_str(), i == selected_)) selected_ = i;
-            ImGui::PopStyleColor();
-        }
-    }
-    ImGui::EndChild();
 
     if (!scene_.particles.empty() && interesse) {
         SceneParticle& p = scene_.particles[selected_];
@@ -306,9 +309,6 @@ void SceneModule::drawControls(const UiContext& ctx) {
     if (edited) rebuild();
 
     ImGui::SeparatorText("Temps");
-    if (ImGui::Button(running_ ? "Pause" : "Lecture")) running_ = !running_;
-    ImGui::SameLine();
-    if (ImGui::Button("Recommencer")) rebuild();
     if (interesse) {
         pushSliderWidth();
         sliderD("Vitesse du temps", &speed_, 0.05, 20.0, "x%.2f", ImGuiSliderFlags_Logarithmic);

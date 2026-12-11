@@ -44,7 +44,10 @@ public:
     // V4 : modules à diagramme de blocs ; drawExtraWindows ouvre les fenêtres propres du module (éditeur de diagramme).
     virtual BlockDiagram* diagram() { return nullptr; }
     virtual void diagramEdited() {}
-    virtual void drawExtraWindows(const UiContext&) {}   // à appeler après une modification de *scene() faite hors du module (ouverture d'un projet)
+    virtual void drawExtraWindows(const UiContext&) {}
+    // V2.5 : liste des objets de la scène (particules, blocs) dans le panneau Outliner ; absent pour les autres simulations.
+    virtual bool hasOutliner() const { return false; }
+    virtual void drawOutliner(const UiContext&) {}   // à appeler après une modification de *scene() faite hors du module (ouverture d'un projet)
 
     virtual void reset() = 0;
     virtual void update(double frameSeconds) = 0;         // avance la simulation de la durée d'une image

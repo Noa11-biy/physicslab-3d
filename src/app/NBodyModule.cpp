@@ -331,12 +331,6 @@ void NBodyModule::drawControls(const UiContext& ctx) {
     if (changed) reset();
 
     ImGui::SeparatorText("Temps");
-    if (ImGui::Button(running_ && !clock_.finished ? "Pause" : "Lecture")) {
-        if (clock_.finished) reset();
-        else running_ = !running_;
-    }
-    ImGui::SameLine();
-    if (ImGui::Button("Recommencer")) reset();
     pushSliderWidth();
     if (interesse) sliderD("Vitesse du temps", &timeScale_, 0.05, 3.0, "x%.2f", ImGuiSliderFlags_Logarithmic);
     popSliderWidth();

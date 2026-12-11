@@ -193,9 +193,7 @@ void BottleModule::drawControls(const UiContext& ctx) {
     sliderD("Lecture (pas par image)", &stepsPerFrame_, 5.0, 400.0, "%.0f", ImGuiSliderFlags_Logarithmic);
     popSliderWidth();
 
-    if (ImGui::Button(running_ ? "Pause" : "Reprendre")) running_ = !running_;
-    ImGui::SameLine();
-    if (ImGui::Button("Recommencer") || changed) reset();
+    if (changed) reset();
     if (step_ >= totalSteps_) ImGui::TextDisabled("Terminé.");
     ImGui::TextDisabled("Échelle radiale dilatée x%.0f (axe z à l'échelle de L).",
                         static_cast<double>(radialScale_) / (kHalfLengthScene / length_));

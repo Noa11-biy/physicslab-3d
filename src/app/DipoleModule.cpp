@@ -165,7 +165,7 @@ void DipoleModule::drawControls(const UiContext& ctx) {
     popSliderWidth();
     if (ImGui::Checkbox(college ? "Couche absorbante PML (sinon mur conducteur)" : "Bord absorbant", &pml_)) changed = true;
     if (college && ImGui::Button("Balayage de fréquence (loi en ω⁴)")) runSweep();
-    if (ImGui::Button("Recommencer") || changed) reset();
+    if (changed) reset();
 }
 
 void DipoleModule::drawInvariants(const UiContext& ctx) {

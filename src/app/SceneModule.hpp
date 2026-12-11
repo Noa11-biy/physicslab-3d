@@ -28,6 +28,8 @@ public:
     void update(double frameSeconds) override;
 
     void drawControls(const UiContext& ctx) override;
+    bool hasOutliner() const override;
+    void drawOutliner(const UiContext& ctx) override;
     void drawInvariants(const UiContext& ctx) override;
     void drawGraphs(const UiContext& ctx) override;
 

@@ -5,10 +5,24 @@
 #include <imgui.h>
 #include <implot.h>
 
+#include "Theme.hpp"
 #include "UiCommon.hpp"
 #include "physicslab/core/Export.hpp"
 
 namespace pl {
+
+void drawScalarList(const Registry& registry) {
+    if (registry.scalars().empty()) return;
+    if (!ImGui::TreeNode("Toutes les mesures")) return;
+    for (const Scalar& s : registry.scalars()) {
+        ImGui::TextColored(theme::textSecondary, "%s", s.label.c_str());
+        ImGui::SameLine();
+        ImGui::PushFont(theme::fonts().mono, theme::kValue * (ImGui::GetFontSize() / theme::kBody));
+        ImGui::Text("%.6g %s", s.get(), s.unit.c_str());
+        ImGui::PopFont();
+    }
+    ImGui::TreePop();
+}
 
 bool drawDetailsPanel(Registry& registry, Level level) {
     pushSliderWidth();

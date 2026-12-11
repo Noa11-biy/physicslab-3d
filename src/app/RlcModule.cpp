@@ -217,7 +217,7 @@ void RlcModule::drawControls(const UiContext& ctx) {
         ImGui::SameLine();
         if (atLeast(level, Level::Lycee) && ImGui::Button("Expérience publiée")) { inductanceMilli_ = 10.37; capacitanceNano_ = 1000.0; resistance_ = 250.0; changed = true; }
     }
-    if (ImGui::Button("Recommencer") || changed) reset();
+    if (changed) reset();
 }
 
 void RlcModule::drawInvariants(const UiContext& ctx) {

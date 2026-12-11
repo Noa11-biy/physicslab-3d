@@ -267,9 +267,7 @@ void CoulombModule::drawControls(const UiContext& ctx) {
         }
     }
     popSliderWidth();
-    if (ImGui::Button(running_ ? "Pause" : "Reprendre")) running_ = !running_;
-    ImGui::SameLine();
-    if (ImGui::Button("Recommencer") || changed) reset();
+    if (changed) reset();
     if (scenario_ == kPlasma && useGpu_ && !gpuOk_) ImGui::TextColored(ImVec4(1, 0.5f, 0.3f, 1), "GPU indisponible : calcul sur processeur.");
 }
 

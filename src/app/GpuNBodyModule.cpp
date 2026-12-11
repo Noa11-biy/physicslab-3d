@@ -334,12 +334,6 @@ void GpuNBodyModule::drawControls(const UiContext& ctx) {
     if (backend_ != kGpu) ImGui::TextDisabled("Processeur : au plus %d étoiles.", kMaxBodiesCpu);
 
     ImGui::SeparatorText("Temps");
-    if (ImGui::Button(running_ ? "Pause" : "Lecture")) {
-        if (gpuTrack_.diverged || cpuTrack_.diverged) changed = true;
-        else running_ = !running_;
-    }
-    ImGui::SameLine();
-    if (ImGui::Button("Recommencer")) changed = true;
 
     if (changed) pendingReset_ = true;
     // Un curseur qu'on tire change à chaque image : on ne recrée l'amas qu'au relâchement.

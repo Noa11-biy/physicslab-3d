@@ -243,9 +243,7 @@ void LorentzModule::drawControls(const UiContext& ctx) {
             ImGui::PopStyleColor();
         }
     }
-    if (ImGui::Button(running_ ? "Pause" : "Reprendre")) running_ = !running_;
-    ImGui::SameLine();
-    if (ImGui::Button("Recommencer") || changed) reset();
+    if (changed) reset();
     if (clock_.finished) ImGui::TextDisabled("Terminé.");
 }
 

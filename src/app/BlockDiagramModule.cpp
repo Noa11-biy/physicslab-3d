@@ -1,5 +1,7 @@
 #include "BlockDiagramModule.hpp"
 
+#include "IconsLucide.hpp"
+
 #include <algorithm>
 #include <cmath>
 
@@ -27,7 +29,7 @@ ImU32 blockColor(BlockType t) {
 
 float dist(ImVec2 a, ImVec2 b) { return std::hypot(a.x - b.x, a.y - b.y); }
 
-const char* const kPresetNames[] = {"Ressort amorti forcé", "Circuit RLC série", "Régulation à saturation"};
+const char* const kPresetNames[] = {"Ressort forcé", "Circuit RLC", "Régulation"};
 
 // x'' = (F - c x' - k x) / m ; rapport de noms : source, vitesse, position.
 void buildSecondOrder(BlockDiagram& d, const char* source, const char* velocity, const char* position, const char* gInv, const char* gc, const char* gk,
@@ -181,15 +183,10 @@ const char* BlockDiagramModule::explanation(Level level) const {
     return "";
 }
 
-void BlockDiagramModule::drawControls(const UiContext& ctx) {
-    ImGui::SeparatorText("Préréglages");
-    for (int i = 0; i < 3; ++i) {
-        if (i) ImGui::SameLine();
-        if (ImGui::Button(kPresetNames[i])) loadPreset(i);
-    }
+bool BlockDiagramModule::hasOutliner() const { return true; }
 
-    ImGui::SeparatorText("Blocs");
-    if (ImGui::BeginCombo("##ajout", "Ajouter un bloc…")) {
+void BlockDiagramModule::drawOutliner(const UiContext&) {
+    if (ImGui::BeginCombo("##ajout", ICON_LC_PLUS " Ajouter un bloc")) {
         for (int t = 0; t < static_cast<int>(BlockType::Count); ++t) {
             const BlockTypeInfo& info = blockTypeInfo(static_cast<BlockType>(t));
             if (ImGui::Selectable(info.label)) {
@@ -200,6 +197,26 @@ void BlockDiagramModule::drawControls(const UiContext& ctx) {
         }
         ImGui::EndCombo();
     }
+    ImGui::SameLine();
+    if (ImGui::Button(ICON_LC_TRASH " Supprimer") && diagram_.find(selected_)) {
+        diagram_.remove(selected_);
+        selected_ = 0;
+        structural();
+    }
+    if (diagram_.blocks.empty()) ImGui::TextDisabled("Aucun bloc : ajoute-en un.");
+    for (const Block& b : diagram_.blocks) {
+        const std::string label = strf("%s   (%s)###b%d", b.name.c_str(), blockTypeInfo(b.type).label, b.id);
+        if (ImGui::Selectable(label.c_str(), b.id == selected_)) selected_ = b.id;
+    }
+}
+
+void BlockDiagramModule::drawControls(const UiContext& ctx) {
+    ImGui::SeparatorText("Préréglages");
+    for (int i = 0; i < 3; ++i) {
+        if (i && ImGui::GetContentRegionAvail().x > ImGui::CalcTextSize(kPresetNames[i]).x + 3.0f * ImGui::GetStyle().FramePadding.x + ImGui::GetStyle().ItemSpacing.x) ImGui::SameLine();
+        if (ImGui::Button(kPresetNames[i])) loadPreset(i);
+    }
+
     if (Block* b = diagram_.find(selected_)) {
         const BlockTypeInfo& info = blockTypeInfo(b->type);
         ImGui::TextDisabled("%s", info.label);
@@ -209,11 +226,6 @@ void BlockDiagramModule::drawControls(const UiContext& ctx) {
         bool edited = false;
         for (int k = 0; k < info.params; ++k) edited |= ImGui::DragScalar(info.paramNames[k], ImGuiDataType_Double, &b->p[k], 0.01f, nullptr, nullptr, "%.4g");
         if (edited) rebuildSim();
-        if (ImGui::Button("Supprimer le bloc")) {
-            diagram_.remove(selected_);
-            selected_ = 0;
-            structural();
-        }
     } else {
         ImGui::TextDisabled("Clique sur un bloc du diagramme pour le régler.");
     }
@@ -222,9 +234,6 @@ void BlockDiagramModule::drawControls(const UiContext& ctx) {
     pushSliderWidth();
     if (drawParams(registry_, ctx.level, "Calcul")) rebuildSim();
     popSliderWidth();
-    if (ImGui::Button(running_ ? "Pause" : "Lecture")) running_ = !running_;
-    ImGui::SameLine();
-    if (ImGui::Button("Recommencer")) rebuildSim();
 
     if (sim_ && !sim_->ok()) ImGui::TextColored(ImVec4(1.0f, 0.45f, 0.35f, 1.0f), "%s", sim_->error().c_str());
     else if (sim_) for (const std::string& w : sim_->warnings()) ImGui::TextColored(ImVec4(1.0f, 0.8f, 0.3f, 1.0f), "%s", w.c_str());
@@ -255,9 +264,8 @@ void BlockDiagramModule::drawGraphs(const UiContext&) {
 }
 
 void BlockDiagramModule::drawExtraWindows(const UiContext&) {
-    ImGui::SetNextWindowSize(ImVec2(900.0f, 480.0f), ImGuiCond_FirstUseEver);
-    ImGui::SetNextWindowPos(ImVec2(330.0f, 80.0f), ImGuiCond_FirstUseEver);
-    if (ImGui::Begin("Diagramme de blocs")) drawCanvas();
+    ImGui::SetNextWindowSize(ImVec2(900.0f, 480.0f), ImGuiCond_FirstUseEver);   // flottante seulement si l'utilisateur l'a détachée
+    if (ImGui::Begin("Diagramme de blocs###BlockDiagram")) drawCanvas();
     ImGui::End();
 }
 

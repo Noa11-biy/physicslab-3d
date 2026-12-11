@@ -23,6 +23,7 @@ struct AppOptions {
     std::string capturePath;
     int captureFrames = 40;
     int captureWidth = 1920, captureHeight = 1080;
+    int simple = -1;   // mode Simple (1) ou Complet (0) ; -1 : celui de la session précédente
 };
 
 int runApplication(const AppOptions& options);

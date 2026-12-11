@@ -91,6 +91,7 @@ add_executable(physicslab
     src/app/UiCommon.cpp
     src/app/EditorPanels.cpp
     src/app/Theme.cpp
+    src/app/Catalog.cpp
     src/app/ProjectRunner.cpp
     src/app/SceneModule.cpp
     src/app/BlockDiagramModule.cpp
@@ -190,6 +191,11 @@ if(PHYSICSLAB_BUILD_TESTS)
     target_link_libraries(test_scene PRIVATE physicslab_core)
     physicslab_warnings(test_scene)
     add_test(NAME scene COMMAND test_scene)
+
+    add_executable(test_catalog tests/test_catalog.cpp src/app/Catalog.cpp)
+    target_include_directories(test_catalog PRIVATE src/app)
+    physicslab_warnings(test_catalog)
+    add_test(NAME catalog COMMAND test_catalog)
 
     add_executable(test_png tests/test_png.cpp)
     target_link_libraries(test_png PRIVATE physicslab_core)
